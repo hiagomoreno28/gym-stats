@@ -14,6 +14,9 @@ data class Exercise(
     val muscleGroup: String,
     val equipment: String = "",
     val isCustom: Boolean = false,
+    /** descanso em segundos para este exercício; null = usa o padrão, 0 = sem timer */
+    val restSeconds: Int? = null,
+    @ColumnInfo(defaultValue = "''") val note: String = "",
 )
 
 @Entity(tableName = "routines")
@@ -37,6 +40,10 @@ data class RoutineExercise(
     val exerciseId: Long,
     val position: Int,
     val targetSets: Int = 3,
+    @ColumnInfo(defaultValue = "0") val warmupSets: Int = 0,
+    /** faixa de repetições das séries normais, ex.: "8-12" */
+    @ColumnInfo(defaultValue = "''") val repRange: String = "",
+    @ColumnInfo(defaultValue = "''") val warmupRange: String = "",
 )
 
 @Entity(tableName = "workouts", indices = [Index("startTime")])
@@ -69,7 +76,18 @@ data class WorkoutSet(
     val reps: Int = 0,
     val isWarmup: Boolean = false,
     val done: Boolean = false,
+    /** normal, warmup, failure ou drop */
+    @ColumnInfo(defaultValue = "'normal'") val setType: String = SetType.NORMAL,
+    /** meta de repetições vinda da rotina, ex.: "8-12" */
+    @ColumnInfo(defaultValue = "''") val targetReps: String = "",
 )
+
+object SetType {
+    const val NORMAL = "normal"
+    const val WARMUP = "warmup"
+    const val FAILURE = "failure"
+    const val DROP = "drop"
+}
 
 // ---- Resultados de consultas ----
 
@@ -77,6 +95,8 @@ data class SetWithExercise(
     @Embedded val set: WorkoutSet,
     @ColumnInfo(name = "exerciseName") val exerciseName: String,
     @ColumnInfo(name = "exerciseMuscle") val muscleGroup: String,
+    @ColumnInfo(name = "exerciseRest") val exerciseRest: Int?,
+    @ColumnInfo(name = "exerciseNote") val exerciseNote: String,
 )
 
 data class RoutineExerciseWithName(

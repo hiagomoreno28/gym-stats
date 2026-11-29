@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -85,19 +88,27 @@ fun RoutineEditorScreen(vm: MainViewModel, routineId: Long, onBack: () -> Unit) 
                 OutlinedTextField(notes, { notes = it }, label = { Text("Anotações") }, modifier = Modifier.fillMaxWidth())
             }
             itemsIndexed(items, key = { _, it -> it.item.id }) { index, it ->
+                val item = it.item
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                    Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(it.exerciseName, fontWeight = FontWeight.SemiBold)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { vm.setRoutineTargetSets(it.item, it.item.targetSets - 1) }) { Icon(Icons.Default.Remove, "Menos séries") }
-                                Text("${it.item.targetSets} séries")
-                                IconButton(onClick = { vm.setRoutineTargetSets(it.item, it.item.targetSets + 1) }) { Icon(Icons.Default.Add, "Mais séries") }
-                            }
+                    Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(it.exerciseName, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                            IconButton(onClick = { vm.moveRoutineItem(r.id, index, -1) }, enabled = index > 0) { Icon(Icons.Default.KeyboardArrowUp, "Subir") }
+                            IconButton(onClick = { vm.moveRoutineItem(r.id, index, 1) }, enabled = index < items.size - 1) { Icon(Icons.Default.KeyboardArrowDown, "Descer") }
+                            IconButton(onClick = { vm.removeRoutineItem(r.id, item.id) }) { Icon(Icons.Default.Close, "Remover") }
                         }
-                        IconButton(onClick = { vm.moveRoutineItem(r.id, index, -1) }, enabled = index > 0) { Icon(Icons.Default.KeyboardArrowUp, "Subir") }
-                        IconButton(onClick = { vm.moveRoutineItem(r.id, index, 1) }, enabled = index < items.size - 1) { Icon(Icons.Default.KeyboardArrowDown, "Descer") }
-                        IconButton(onClick = { vm.removeRoutineItem(r.id, it.item.id) }) { Icon(Icons.Default.Close, "Remover") }
+                        SetsLine(
+                            label = "Aquecimento", badge = "W", count = item.warmupSets, range = item.warmupRange, rangeHint = "6-8",
+                            onCount = { c -> vm.updateRoutineItem(item.copy(warmupSets = c)) },
+                            onRange = { v -> vm.updateRoutineItem(item.copy(warmupRange = v)) },
+                            min = 0, key = "w${item.id}",
+                        )
+                        SetsLine(
+                            label = "Séries", badge = "1", count = item.targetSets, range = item.repRange, rangeHint = "8-12",
+                            onCount = { c -> vm.updateRoutineItem(item.copy(targetSets = c)) },
+                            onRange = { v -> vm.updateRoutineItem(item.copy(repRange = v)) },
+                            min = 1, key = "s${item.id}",
+                        )
                     }
                 }
             }
@@ -108,7 +119,7 @@ fun RoutineEditorScreen(vm: MainViewModel, routineId: Long, onBack: () -> Unit) 
                     Text("Adicionar exercícios")
                 }
                 Text(
-                    "Ao iniciar a rotina, as cargas e repetições vêm preenchidas com o que você fez da última vez.",
+                    "Ao iniciar a rotina, as cargas vêm preenchidas com o que você fez da última vez. A faixa de reps (ex.: 8-12) aparece como meta no campo de reps.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
@@ -130,4 +141,38 @@ fun RoutineEditorScreen(vm: MainViewModel, routineId: Long, onBack: () -> Unit) 
         onDismiss = { confirmDelete = false },
         onConfirm = { vm.deleteRoutine(r, onBack) },
     )
+}
+
+@Composable
+private fun SetsLine(
+    label: String,
+    badge: String,
+    count: Int,
+    range: String,
+    rangeHint: String,
+    onCount: (Int) -> Unit,
+    onRange: (String) -> Unit,
+    min: Int,
+    key: String,
+) {
+    var text by remember(key) { mutableStateOf(range) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            badge, Modifier.size(24.dp), fontWeight = FontWeight.Bold,
+            color = if (badge == "W") androidx.compose.ui.graphics.Color(0xFFFFB020) else MaterialTheme.colorScheme.onSurface,
+        )
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        IconButton(onClick = { onCount(count - 1) }, enabled = count > min) { Icon(Icons.Default.Remove, "Menos") }
+        Text("$count", fontWeight = FontWeight.SemiBold)
+        IconButton(onClick = { onCount(count + 1) }) { Icon(Icons.Default.Add, "Mais") }
+        OutlinedTextField(
+            value = text,
+            onValueChange = { v -> if (v.matches(Regex("[0-9\\- ]{0,7}"))) { text = v; onRange(v.trim()) } },
+            placeholder = { Text(rangeHint) },
+            label = { Text("reps") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            modifier = Modifier.width(96.dp),
+        )
+    }
 }

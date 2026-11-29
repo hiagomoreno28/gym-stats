@@ -4,17 +4,35 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [Exercise::class, Routine::class, RoutineExercise::class, Workout::class, WorkoutSet::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class ForjaDatabase : RoomDatabase() {
     abstract fun dao(): ForjaDao
 
     companion object {
+        /** v2: tipos de série, meta de reps, descanso e nota por exercício, faixas nas rotinas. */
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE workout_sets ADD COLUMN setType TEXT NOT NULL DEFAULT 'normal'")
+                db.execSQL("UPDATE workout_sets SET setType = 'warmup' WHERE isWarmup = 1")
+                db.execSQL("ALTER TABLE workout_sets ADD COLUMN targetReps TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE exercises ADD COLUMN restSeconds INTEGER")
+                db.execSQL("ALTER TABLE exercises ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE routine_exercises ADD COLUMN warmupSets INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE routine_exercises ADD COLUMN repRange TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE routine_exercises ADD COLUMN warmupRange TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun create(context: Context): ForjaDatabase =
-            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db").build()
+            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
     }
 }

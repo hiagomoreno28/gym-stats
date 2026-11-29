@@ -1,6 +1,18 @@
 package com.hiago.forja.ui.workout
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.Color
+import com.hiago.forja.data.SetType
+import com.hiago.forja.data.WorkoutSet
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -151,10 +163,16 @@ fun WorkoutEditorScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Volume: ${fmtVolume(volume)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Séries: ${doneSets.size}/${sets.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
+                    SummaryCell(
+                        "Duração",
+                        if (active) fmtClock((now - w.startTime) / 1000) else fmtDuration((w.endTime ?: w.startTime) - w.startTime),
+                        highlight = active, modifier = Modifier.weight(1f),
+                    )
+                    SummaryCell("Volume", fmtVolume(volume), modifier = Modifier.weight(1f))
+                    SummaryCell("Séries", "${doneSets.count { !it.set.isWarmup }}", modifier = Modifier.weight(1f))
                 }
+                HorizontalDivider(Modifier.padding(top = 8.dp))
                 if (w.notes.isNotBlank()) Text(
                     w.notes, Modifier.padding(4.dp).clickable { editingNotes = true },
                     style = MaterialTheme.typography.bodyMedium,
@@ -214,6 +232,18 @@ fun WorkoutEditorScreen(
 }
 
 @Composable
+private fun SummaryCell(label: String, value: String, modifier: Modifier = Modifier, highlight: Boolean = false) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+            color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun ExerciseBlock(
     vm: MainViewModel,
     w: Workout,
@@ -223,9 +253,21 @@ private fun ExerciseBlock(
     isLast: Boolean,
 ) {
     val first = group.first()
+    val exerciseId = first.set.exerciseId
     val order = first.set.exerciseOrder
     var menu by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
+    var restDialog by remember { mutableStateOf(false) }
+    var noteDialog by remember { mutableStateOf(false) }
+    var typeSheetFor by remember { mutableStateOf<WorkoutSet?>(null) }
+    val restDefault by vm.restDefault.collectAsStateWithLifecycle()
+
+    // séries da última vez que este exercício foi feito (coluna "Anterior")
+    val previous by produceState(emptyList<WorkoutSet>(), exerciseId, w.id) {
+        value = vm.dao.lastSetsFor(exerciseId, w.id)
+    }
+    val prevWarm = previous.filter { it.isWarmup }
+    val prevWork = previous.filter { !it.isWarmup }
 
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
@@ -247,26 +289,102 @@ private fun ExerciseBlock(
                     }
                 }
             }
-            Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                HeaderCell("SÉRIE", Modifier.width(48.dp))
+            if (first.exerciseNote.isNotBlank()) Text(
+                first.exerciseNote,
+                Modifier.padding(end = 8.dp, bottom = 4.dp).clickable { noteDialog = true },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(
+                    onClick = { restDialog = true },
+                    label = { Text("Descanso: " + restLabel(first.exerciseRest, restDefault)) },
+                    leadingIcon = { Icon(Icons.Default.Timer, null, Modifier.size(18.dp)) },
+                )
+                AssistChip(
+                    onClick = { noteDialog = true },
+                    label = { Text(if (first.exerciseNote.isBlank()) "Nota" else "Editar nota") },
+                    leadingIcon = { Icon(Icons.Default.EditNote, null, Modifier.size(18.dp)) },
+                )
+            }
+            Row(Modifier.padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                HeaderCell("SÉRIE", Modifier.width(44.dp))
+                HeaderCell("ANTERIOR", Modifier.weight(1.3f))
                 HeaderCell("KG", Modifier.weight(1f))
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
                 HeaderCell("REPS", Modifier.weight(1f))
                 HeaderCell("✓", Modifier.width(48.dp))
-                Spacer(Modifier.width(36.dp))
             }
             var n = 0
+            var warmIdx = 0
+            var workIdx = 0
             group.forEach { s ->
-                val label = if (s.set.isWarmup) "A" else (++n).toString()
-                key(s.set.id) { SetRow(vm, s, label, active) }
+                val type = s.set.setType
+                val prev = if (type == SetType.WARMUP) prevWarm.getOrNull(warmIdx++) else prevWork.getOrNull(workIdx++)
+                val label = when (type) {
+                    SetType.WARMUP -> "W"
+                    SetType.FAILURE -> "F"
+                    SetType.DROP -> "D"
+                    else -> (++n).toString()
+                }
+                key(s.set.id) {
+                    SetRow(vm, s, label, prev, active, onLabelClick = { typeSheetFor = s.set })
+                }
             }
-            TextButton(onClick = { vm.addSet(w, first.set.exerciseId, order) }) {
+            TextButton(onClick = { vm.addSet(w, exerciseId, order) }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Add, null)
                 Spacer(Modifier.size(4.dp))
                 Text("Adicionar série")
             }
         }
     }
+
+    typeSheetFor?.let { set ->
+        ModalBottomSheet(onDismissRequest = { typeSheetFor = null }) {
+            Text(
+                "Tipo de série", Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium,
+            )
+            HorizontalDivider()
+            val options = listOf(
+                Triple("W", "Série de aquecimento", SetType.WARMUP),
+                Triple("1", "Série normal", SetType.NORMAL),
+                Triple("F", "Série até a falha", SetType.FAILURE),
+                Triple("D", "Drop set", SetType.DROP),
+            )
+            options.forEach { (badge, text, type) ->
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clickable { vm.setSetType(set.id, type); typeSheetFor = null }
+                        .background(if (set.setType == type) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
+                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(badge, Modifier.width(40.dp), color = typeColor(type), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                    Text(text, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth()
+                    .clickable { vm.deleteSet(set.id); typeSheetFor = null }
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.Close, null, Modifier.width(40.dp), tint = MaterialTheme.colorScheme.error)
+                Text("Remover série", style = MaterialTheme.typography.bodyLarge)
+            }
+            Spacer(Modifier.size(24.dp))
+        }
+    }
+    if (restDialog) RestPickerDialog(
+        current = first.exerciseRest, default = restDefault,
+        onDismiss = { restDialog = false },
+        onPick = { restDialog = false; vm.setExerciseRest(exerciseId, it) },
+    )
+    if (noteDialog) TextInputDialog(
+        "Nota de ${first.exerciseName}", first.exerciseNote, "Ex.: banco na posição 4",
+        singleLine = false, onDismiss = { noteDialog = false },
+    ) { noteDialog = false; vm.setExerciseNote(exerciseId, it) }
     if (confirmRemove) ConfirmDialog(
         title = "Remover ${first.exerciseName}?",
         text = "Todas as séries deste exercício neste treino serão apagadas.",
@@ -277,44 +395,113 @@ private fun ExerciseBlock(
 }
 
 @Composable
+private fun typeColor(type: String): Color = when (type) {
+    SetType.WARMUP -> Color(0xFFFFB020)
+    SetType.FAILURE -> Color(0xFFFF5A4E)
+    SetType.DROP -> Color(0xFF4F9BFF)
+    else -> MaterialTheme.colorScheme.onSurface
+}
+
+private fun restLabel(seconds: Int?, default: Int): String = when {
+    seconds == 0 -> "desligado"
+    seconds == null -> fmtRest(default) + " (padrão)"
+    else -> fmtRest(seconds)
+}
+
+private fun fmtRest(seconds: Int): String {
+    val m = seconds / 60
+    val s = seconds % 60
+    return when {
+        m == 0 -> "${s}s"
+        s == 0 -> "${m}min"
+        else -> "${m}min ${s}s"
+    }
+}
+
+@Composable
+private fun RestPickerDialog(current: Int?, default: Int, onDismiss: () -> Unit, onPick: (Int?) -> Unit) {
+    val options: List<Int?> = listOf(null, 0) + (listOf(30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 210, 240, 270, 300))
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Descanso deste exercício") },
+        text = {
+            LazyColumn {
+                items(options) { o ->
+                    val label = when (o) {
+                        null -> "Usar o padrão (${fmtRest(default)})"
+                        0 -> "Desligado"
+                        else -> fmtRest(o)
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onPick(o) }.padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(label, Modifier.weight(1f), color = if (o == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                        if (o == current) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
+    )
+}
+
+@Composable
 private fun HeaderCell(text: String, modifier: Modifier) {
     Text(
-        text, modifier, textAlign = TextAlign.Center,
+        text, modifier, textAlign = TextAlign.Center, maxLines = 1,
         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
 @Composable
-private fun SetRow(vm: MainViewModel, s: SetWithExercise, label: String, active: Boolean) {
+private fun SetRow(
+    vm: MainViewModel,
+    s: SetWithExercise,
+    label: String,
+    prev: WorkoutSet?,
+    active: Boolean,
+    onLabelClick: () -> Unit,
+) {
     val set = s.set
-    val doneBg = if (set.done) Verde.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHigh
+    val doneBg = if (set.done) Verde.copy(alpha = 0.12f) else Color.Transparent
     Row(
-        Modifier.fillMaxWidth().background(doneBg, RoundedCornerShape(8.dp)).padding(vertical = 3.dp, horizontal = 0.dp),
+        Modifier.fillMaxWidth().background(doneBg, RoundedCornerShape(8.dp)).padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.width(48.dp).clickable { vm.setWarmup(set.id, !set.isWarmup) }.padding(vertical = 8.dp),
+            Modifier.width(44.dp).padding(end = 4.dp)
+                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+                .clickable(onClick = onLabelClick).padding(vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                label, fontWeight = FontWeight.Bold,
-                color = if (set.isWarmup) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
-            )
+            Text(label, fontWeight = FontWeight.Bold, color = typeColor(set.setType))
         }
+        Text(
+            prev?.let { "${fmtKg(it.weightKg)}kg × ${it.reps}" } ?: "–",
+            Modifier.weight(1.3f).clickable(enabled = prev != null) {
+                prev?.let { vm.copyIntoSet(set.id, it.weightKg, it.reps) }
+            }.padding(vertical = 8.dp),
+            textAlign = TextAlign.Center, maxLines = 1,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         NumberField(
             initial = if (set.weightKg == 0.0) "" else fmtKg(set.weightKg),
             onChange = { vm.setWeight(set.id, it.toDoubleOrNull() ?: 0.0) },
             decimal = true, modifier = Modifier.weight(1f),
+            placeholder = prev?.let { fmtKg(it.weightKg) } ?: "–",
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(6.dp))
         NumberField(
             initial = if (set.reps == 0) "" else set.reps.toString(),
             onChange = { vm.setReps(set.id, it.toIntOrNull() ?: 0) },
             decimal = false, modifier = Modifier.weight(1f),
+            placeholder = set.targetReps.ifBlank { prev?.reps?.toString() ?: "–" },
         )
-        IconButton(onClick = { vm.toggleDone(set, active) }, modifier = Modifier.width(48.dp)) {
+        IconButton(onClick = { vm.toggleDone(set, s.exerciseRest, active) }, modifier = Modifier.width(48.dp)) {
             Box(
-                Modifier.size(30.dp).background(
+                Modifier.size(32.dp).background(
                     if (set.done) Verde else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp),
                 ),
                 contentAlignment = Alignment.Center,
@@ -324,9 +511,6 @@ private fun SetRow(vm: MainViewModel, s: SetWithExercise, label: String, active:
                     tint = if (set.done) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-        IconButton(onClick = { vm.deleteSet(set.id) }, modifier = Modifier.width(36.dp)) {
-            Icon(Icons.Default.Close, "Apagar série", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

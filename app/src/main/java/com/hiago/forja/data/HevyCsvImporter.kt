@@ -84,6 +84,12 @@ class HevyCsvImporter(private val db: ForjaDatabase) {
                         ?: r.at(iLbs).toDoubleOrNull()?.let { it * 0.45359237 }
                         ?: 0.0
                     val reps = r.at(iReps).toDoubleOrNull()?.toInt() ?: 0
+                    val type = when (r.at(iType).lowercase()) {
+                        "warmup" -> SetType.WARMUP
+                        "failure" -> SetType.FAILURE
+                        "dropset", "drop", "drop_set" -> SetType.DROP
+                        else -> SetType.NORMAL
+                    }
                     newSets += WorkoutSet(
                         workoutId = workoutId,
                         exerciseId = exerciseId,
@@ -91,7 +97,8 @@ class HevyCsvImporter(private val db: ForjaDatabase) {
                         setIndex = idx,
                         weightKg = kg,
                         reps = reps,
-                        isWarmup = r.at(iType).equals("warmup", ignoreCase = true),
+                        isWarmup = type == SetType.WARMUP,
+                        setType = type,
                         done = true,
                     )
                 }

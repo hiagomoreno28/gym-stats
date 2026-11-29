@@ -111,7 +111,8 @@ interface ForjaDao {
 
     // ---------- Séries ----------
     @Query(
-        "SELECT s.*, e.name AS exerciseName, e.muscleGroup AS exerciseMuscle FROM workout_sets s " +
+        "SELECT s.*, e.name AS exerciseName, e.muscleGroup AS exerciseMuscle, e.restSeconds AS exerciseRest, " +
+            "e.note AS exerciseNote FROM workout_sets s " +
             "JOIN exercises e ON e.id = s.exerciseId WHERE s.workoutId = :workoutId " +
             "ORDER BY s.exerciseOrder, s.setIndex"
     )
@@ -162,15 +163,19 @@ interface ForjaDao {
     @Query("UPDATE workout_sets SET done = :done WHERE id = :id")
     suspend fun setDone(id: Long, done: Boolean)
 
-    @Query("UPDATE workout_sets SET isWarmup = :warmup WHERE id = :id")
-    suspend fun setWarmup(id: Long, warmup: Boolean)
+    @Query("UPDATE workout_sets SET setType = :type, isWarmup = (:type = 'warmup') WHERE id = :id")
+    suspend fun setType(id: Long, type: String)
+
+    @Query("SELECT * FROM exercises WHERE id = :id")
+    suspend fun exerciseOnce(id: Long): Exercise?
 
     // ---------- Backup ----------
     @Query("SELECT * FROM workouts WHERE endTime IS NOT NULL ORDER BY startTime")
     suspend fun finishedWorkoutsOnce(): List<Workout>
 
     @Query(
-        "SELECT s.*, e.name AS exerciseName, e.muscleGroup AS exerciseMuscle FROM workout_sets s " +
+        "SELECT s.*, e.name AS exerciseName, e.muscleGroup AS exerciseMuscle, e.restSeconds AS exerciseRest, " +
+            "e.note AS exerciseNote FROM workout_sets s " +
             "JOIN exercises e ON e.id = s.exerciseId WHERE s.done = 1 ORDER BY s.workoutId, s.exerciseOrder, s.setIndex"
     )
     suspend fun allDoneSetsOnce(): List<SetWithExercise>

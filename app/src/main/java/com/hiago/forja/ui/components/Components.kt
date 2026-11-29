@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,8 +59,13 @@ fun NumberField(
     decimal: Boolean,
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
+    placeholder: String = "–",
 ) {
     var text by remember { mutableStateOf(initial) }
+    // se o valor mudar por fora (ex.: copiar do "Anterior"), atualiza o campo
+    LaunchedEffect(initial) {
+        if ((text.toDoubleOrNull() ?: 0.0) != (initial.toDoubleOrNull() ?: 0.0)) text = initial
+    }
     BasicTextField(
         value = text,
         onValueChange = { raw ->
@@ -83,7 +89,7 @@ fun NumberField(
             .padding(vertical = 8.dp, horizontal = 4.dp),
         decorationBox = { inner ->
             Box(contentAlignment = Alignment.Center) {
-                if (text.isEmpty()) Text("–", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+                if (text.isEmpty()) Text(placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                 inner()
             }
         },

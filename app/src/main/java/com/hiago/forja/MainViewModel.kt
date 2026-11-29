@@ -12,6 +12,7 @@ import com.hiago.forja.data.Exercise
 import com.hiago.forja.data.HevyCsvImporter
 import com.hiago.forja.data.Routine
 import com.hiago.forja.data.RoutineExercise
+import com.hiago.forja.data.SetType
 import com.hiago.forja.data.Workout
 import com.hiago.forja.data.WorkoutSet
 import kotlinx.coroutines.Job
@@ -90,7 +91,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val wid = dao.insertWorkout(Workout(title = routine.name, startTime = System.currentTimeMillis(), routineId = routine.id))
             dao.routineItemsOnce(routine.id).forEachIndexed { order, item ->
                 val last = dao.lastSetsFor(item.exerciseId, wid)
-                dao.insertSets(prefilled(wid, item.exerciseId, order, item.targetSets.coerceAtLeast(1), last, done = false))
+                val lastWarm = last.filter { it.isWarmup }
+                val lastWork = last.filter { !it.isWarmup }
+                val sets = mutableListOf<WorkoutSet>()
+                repeat(item.warmupSets) { i ->
+                    val ref = lastWarm.getOrNull(i) ?: lastWarm.lastOrNull()
+                    sets += WorkoutSet(
+                        workoutId = wid, exerciseId = item.exerciseId, exerciseOrder = order, setIndex = sets.size,
+                        weightKg = ref?.weightKg ?: 0.0,
+                        reps = if (item.warmupRange.isBlank()) ref?.reps ?: 0 else 0,
+                        isWarmup = true, setType = SetType.WARMUP, targetReps = item.warmupRange,
+                    )
+                }
+                repeat(item.targetSets.coerceAtLeast(1)) { i ->
+                    val ref = lastWork.getOrNull(i) ?: lastWork.lastOrNull()
+                    val type = ref?.setType?.takeIf { it != SetType.WARMUP } ?: SetType.NORMAL
+                    sets += WorkoutSet(
+                        workoutId = wid, exerciseId = item.exerciseId, exerciseOrder = order, setIndex = sets.size,
+                        weightKg = ref?.weightKg ?: 0.0,
+                        reps = if (item.repRange.isBlank()) ref?.reps ?: 0 else 0,
+                        setType = type, targetReps = item.repRange,
+                    )
+                }
+                dao.insertSets(sets)
             }
             wid
         }
@@ -114,6 +137,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             WorkoutSet(
                 workoutId = workoutId, exerciseId = exerciseId, exerciseOrder = order, setIndex = i,
                 weightKg = ref?.weightKg ?: 0.0, reps = ref?.reps ?: 0, isWarmup = ref?.isWarmup ?: false, done = done,
+                setType = ref?.setType ?: SetType.NORMAL,
             )
         }
 
@@ -137,19 +161,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 setIndex = (existing.maxOfOrNull { it.setIndex } ?: -1) + 1,
                 weightKg = ref?.weightKg ?: 0.0, reps = ref?.reps ?: 0,
                 done = workout.endTime != null,
+                targetReps = existing.lastOrNull { !it.isWarmup }?.targetReps ?: "",
             )
         )
     }
 
     fun setWeight(id: Long, kg: Double) = viewModelScope.launch { dao.setWeight(id, kg) }
     fun setReps(id: Long, reps: Int) = viewModelScope.launch { dao.setReps(id, reps) }
-    fun setWarmup(id: Long, warmup: Boolean) = viewModelScope.launch { dao.setWarmup(id, warmup) }
+    fun setSetType(id: Long, type: String) = viewModelScope.launch { dao.setType(id, type) }
+
+    /** Copia carga e reps (ex.: da coluna "Anterior") para a série. */
+    fun copyIntoSet(id: Long, kg: Double, reps: Int) = viewModelScope.launch {
+        dao.setWeight(id, kg)
+        dao.setReps(id, reps)
+    }
+
+    fun setExerciseRest(exerciseId: Long, seconds: Int?) = viewModelScope.launch {
+        dao.exerciseOnce(exerciseId)?.let { dao.updateExercise(it.copy(restSeconds = seconds)) }
+    }
+
+    fun setExerciseNote(exerciseId: Long, note: String) = viewModelScope.launch {
+        dao.exerciseOnce(exerciseId)?.let { dao.updateExercise(it.copy(note = note.trim())) }
+    }
     fun deleteSet(id: Long) = viewModelScope.launch { dao.deleteSet(id) }
 
-    fun toggleDone(set: WorkoutSet, workoutActive: Boolean) = viewModelScope.launch {
+    fun toggleDone(set: WorkoutSet, restSeconds: Int?, workoutActive: Boolean) = viewModelScope.launch {
         val nowDone = !set.done
+        if (nowDone && set.reps == 0) {
+            // sem reps digitadas: usa a meta da rotina (primeiro número da faixa)
+            Regex("\\d+").find(set.targetReps)?.value?.toIntOrNull()?.let { dao.setReps(set.id, it) }
+        }
         dao.setDone(set.id, nowDone)
-        if (nowDone && workoutActive) startRest()
+        val seconds = restSeconds ?: _restDefault.value
+        if (nowDone && workoutActive && seconds > 0) startRest(seconds)
     }
 
     fun removeExercise(workoutId: Long, order: Int) = viewModelScope.launch {
@@ -196,7 +240,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val rid = db.withTransaction {
             val rid = dao.insertRoutine(Routine(name = w.title))
             dao.setsForWorkoutOnce(w.id).groupBy { it.exerciseOrder }.toSortedMap().values.forEachIndexed { i, sets ->
-                dao.insertRoutineItem(RoutineExercise(routineId = rid, exerciseId = sets.first().exerciseId, position = i, targetSets = sets.size))
+                val warm = sets.count { it.isWarmup }
+                dao.insertRoutineItem(
+                    RoutineExercise(
+                        routineId = rid, exerciseId = sets.first().exerciseId, position = i,
+                        targetSets = (sets.size - warm).coerceAtLeast(1), warmupSets = warm,
+                        repRange = sets.firstOrNull { !it.isWarmup }?.targetReps ?: "",
+                        warmupRange = sets.firstOrNull { it.isWarmup }?.targetReps ?: "",
+                    )
+                )
             }
             rid
         }
@@ -263,8 +315,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         dao.updateRoutineItems(items.mapIndexed { i, it -> it.copy(position = i) })
     }
 
-    fun setRoutineTargetSets(item: RoutineExercise, sets: Int) = viewModelScope.launch {
-        dao.updateRoutineItems(listOf(item.copy(targetSets = sets.coerceIn(1, 20))))
+    fun updateRoutineItem(item: RoutineExercise) = viewModelScope.launch {
+        dao.updateRoutineItems(listOf(item.copy(targetSets = item.targetSets.coerceIn(1, 20), warmupSets = item.warmupSets.coerceIn(0, 10))))
     }
 
     // ---------------- Importar / exportar ----------------
@@ -295,7 +347,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val w = workouts[s.set.workoutId] ?: continue
                 sb.append(listOf(
                     q(w.title), q(d(w.startTime)), q(d(w.endTime ?: w.startTime)), q(w.notes), q(s.exerciseName),
-                    s.set.setIndex.toString(), q(if (s.set.isWarmup) "warmup" else "normal"),
+                    s.set.setIndex.toString(), q(when (s.set.setType) { SetType.DROP -> "dropset"; else -> s.set.setType }),
                     fmtKg(s.set.weightKg), s.set.reps.toString(),
                 ).joinToString(",")).append('\n')
             }
