@@ -1,0 +1,309 @@
+package com.hiago.forja
+
+import android.app.Application
+import android.net.Uri
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
+import com.hiago.forja.data.Exercise
+import com.hiago.forja.data.HevyCsvImporter
+import com.hiago.forja.data.Routine
+import com.hiago.forja.data.RoutineExercise
+import com.hiago.forja.data.Workout
+import com.hiago.forja.data.WorkoutSet
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val forja = app as ForjaApp
+    private val db = forja.db
+    val dao = db.dao()
+
+    val exercises = dao.exercises().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val routines = dao.routines().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val activeWorkout = dao.activeWorkout().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val summaries = dao.workoutSummaries().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val setPoints = dao.allSetPoints().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // ---------------- Timer de descanso ----------------
+    private val _restRemaining = MutableStateFlow<Int?>(null)
+    val restRemaining: StateFlow<Int?> = _restRemaining.asStateFlow()
+    private val _restDefault = MutableStateFlow(90)
+    val restDefault: StateFlow<Int> = _restDefault.asStateFlow()
+    private var restEnd = 0L
+    private var restJob: Job? = null
+
+    fun startRest(seconds: Int = _restDefault.value) {
+        restJob?.cancel()
+        restEnd = SystemClock.elapsedRealtime() + seconds * 1000L
+        restJob = viewModelScope.launch {
+            while (true) {
+                val left = ((restEnd - SystemClock.elapsedRealtime()) + 999) / 1000
+                if (left <= 0) {
+                    _restRemaining.value = null
+                    vibrate()
+                    break
+                }
+                _restRemaining.value = left.toInt()
+                delay(200)
+            }
+        }
+    }
+
+    fun adjustRest(deltaSeconds: Int) {
+        _restDefault.value = (_restDefault.value + deltaSeconds).coerceIn(15, 600)
+        if (_restRemaining.value != null) restEnd += deltaSeconds * 1000L
+    }
+
+    fun skipRest() {
+        restJob?.cancel()
+        _restRemaining.value = null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun vibrate() {
+        val v = getApplication<Application>().getSystemService(Vibrator::class.java) ?: return
+        v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 300, 150, 300), -1))
+    }
+
+    // ---------------- Treinos ----------------
+    fun startEmptyWorkout(onStarted: (Long) -> Unit) = viewModelScope.launch {
+        val id = dao.insertWorkout(Workout(title = defaultTitle(), startTime = System.currentTimeMillis()))
+        onStarted(id)
+    }
+
+    fun startFromRoutine(routine: Routine, onStarted: (Long) -> Unit) = viewModelScope.launch {
+        val id = db.withTransaction {
+            val wid = dao.insertWorkout(Workout(title = routine.name, startTime = System.currentTimeMillis(), routineId = routine.id))
+            dao.routineItemsOnce(routine.id).forEachIndexed { order, item ->
+                val last = dao.lastSetsFor(item.exerciseId, wid)
+                dao.insertSets(prefilled(wid, item.exerciseId, order, item.targetSets.coerceAtLeast(1), last, done = false))
+            }
+            wid
+        }
+        onStarted(id)
+    }
+
+    /** Começa um treino novo repetindo um treino do histórico. */
+    fun repeatWorkout(source: Workout, onStarted: (Long) -> Unit) = viewModelScope.launch {
+        val id = db.withTransaction {
+            val wid = dao.insertWorkout(Workout(title = source.title, startTime = System.currentTimeMillis(), routineId = source.routineId))
+            val copies = dao.setsForWorkoutOnce(source.id).map { it.copy(id = 0, workoutId = wid, done = false) }
+            dao.insertSets(copies)
+            wid
+        }
+        onStarted(id)
+    }
+
+    private fun prefilled(workoutId: Long, exerciseId: Long, order: Int, count: Int, last: List<WorkoutSet>, done: Boolean) =
+        (0 until count).map { i ->
+            val ref = last.getOrNull(i) ?: last.lastOrNull()
+            WorkoutSet(
+                workoutId = workoutId, exerciseId = exerciseId, exerciseOrder = order, setIndex = i,
+                weightKg = ref?.weightKg ?: 0.0, reps = ref?.reps ?: 0, isWarmup = ref?.isWarmup ?: false, done = done,
+            )
+        }
+
+    fun addExercisesToWorkout(workout: Workout, exerciseIds: List<Long>) = viewModelScope.launch {
+        db.withTransaction {
+            var order = dao.maxExerciseOrder(workout.id) + 1
+            for (exId in exerciseIds) {
+                val last = dao.lastSetsFor(exId, workout.id)
+                val count = if (last.isEmpty()) 3 else last.size
+                dao.insertSets(prefilled(workout.id, exId, order++, count, last, done = workout.endTime != null))
+            }
+        }
+    }
+
+    fun addSet(workout: Workout, exerciseId: Long, order: Int) = viewModelScope.launch {
+        val existing = dao.setsForWorkoutOnce(workout.id).filter { it.exerciseOrder == order }
+        val ref = existing.lastOrNull()
+        dao.insertSet(
+            WorkoutSet(
+                workoutId = workout.id, exerciseId = exerciseId, exerciseOrder = order,
+                setIndex = (existing.maxOfOrNull { it.setIndex } ?: -1) + 1,
+                weightKg = ref?.weightKg ?: 0.0, reps = ref?.reps ?: 0,
+                done = workout.endTime != null,
+            )
+        )
+    }
+
+    fun setWeight(id: Long, kg: Double) = viewModelScope.launch { dao.setWeight(id, kg) }
+    fun setReps(id: Long, reps: Int) = viewModelScope.launch { dao.setReps(id, reps) }
+    fun setWarmup(id: Long, warmup: Boolean) = viewModelScope.launch { dao.setWarmup(id, warmup) }
+    fun deleteSet(id: Long) = viewModelScope.launch { dao.deleteSet(id) }
+
+    fun toggleDone(set: WorkoutSet, workoutActive: Boolean) = viewModelScope.launch {
+        val nowDone = !set.done
+        dao.setDone(set.id, nowDone)
+        if (nowDone && workoutActive) startRest()
+    }
+
+    fun removeExercise(workoutId: Long, order: Int) = viewModelScope.launch {
+        db.withTransaction {
+            dao.deleteExerciseFromWorkout(workoutId, order)
+            // reordena para não deixar buracos
+            val sets = dao.setsForWorkoutOnce(workoutId)
+            val orders = sets.map { it.exerciseOrder }.distinct().sorted()
+            dao.updateSets(sets.map { it.copy(exerciseOrder = orders.indexOf(it.exerciseOrder)) })
+        }
+    }
+
+    fun moveExercise(workoutId: Long, order: Int, delta: Int) = viewModelScope.launch {
+        db.withTransaction {
+            val sets = dao.setsForWorkoutOnce(workoutId)
+            val target = order + delta
+            if (sets.none { it.exerciseOrder == target }) return@withTransaction
+            dao.updateSets(sets.mapNotNull {
+                when (it.exerciseOrder) {
+                    order -> it.copy(exerciseOrder = target)
+                    target -> it.copy(exerciseOrder = order)
+                    else -> null
+                }
+            })
+        }
+    }
+
+    fun updateWorkout(w: Workout) = viewModelScope.launch { dao.updateWorkout(w) }
+
+    fun finishWorkout(w: Workout, onDone: () -> Unit) = viewModelScope.launch {
+        dao.deleteUndoneSets(w.id)
+        dao.updateWorkout(w.copy(endTime = System.currentTimeMillis()))
+        skipRest()
+        onDone()
+    }
+
+    fun deleteWorkout(id: Long, onDone: () -> Unit = {}) = viewModelScope.launch {
+        dao.deleteWorkout(id)
+        skipRest()
+        onDone()
+    }
+
+    fun saveWorkoutAsRoutine(w: Workout, onDone: (Long) -> Unit) = viewModelScope.launch {
+        val rid = db.withTransaction {
+            val rid = dao.insertRoutine(Routine(name = w.title))
+            dao.setsForWorkoutOnce(w.id).groupBy { it.exerciseOrder }.toSortedMap().values.forEachIndexed { i, sets ->
+                dao.insertRoutineItem(RoutineExercise(routineId = rid, exerciseId = sets.first().exerciseId, position = i, targetSets = sets.size))
+            }
+            rid
+        }
+        onDone(rid)
+    }
+
+    private fun defaultTitle(): String {
+        val h = java.time.LocalTime.now().hour
+        return when (h) {
+            in 5..11 -> "Treino da manhã"
+            in 12..17 -> "Treino da tarde"
+            else -> "Treino da noite"
+        }
+    }
+
+    // ---------------- Exercícios ----------------
+    fun createExercise(name: String, group: String, onCreated: (Long) -> Unit = {}) = viewModelScope.launch {
+        val clean = name.trim()
+        if (clean.isEmpty()) return@launch
+        val existing = dao.exerciseByName(clean)
+        val id = existing?.id ?: dao.insertExercise(Exercise(name = clean, muscleGroup = group, isCustom = true))
+        onCreated(id)
+    }
+
+    fun updateExercise(e: Exercise) = viewModelScope.launch {
+        // nome é único; se já existir outro com o mesmo nome, ignora (use "Juntar" para unir)
+        runCatching { dao.updateExercise(e) }
+    }
+    fun deleteExercise(e: Exercise, onDone: () -> Unit) = viewModelScope.launch { dao.deleteExercise(e); onDone() }
+
+    /** Junta o exercício [from] dentro de [to] (útil depois de importar do Hevy). */
+    fun mergeExercise(from: Exercise, to: Exercise, onDone: () -> Unit) = viewModelScope.launch {
+        db.withTransaction {
+            dao.moveSets(from.id, to.id)
+            dao.moveRoutineItems(from.id, to.id)
+            dao.deleteExercise(from)
+        }
+        onDone()
+    }
+
+    // ---------------- Rotinas ----------------
+    fun createRoutine(onCreated: (Long) -> Unit) = viewModelScope.launch {
+        onCreated(dao.insertRoutine(Routine(name = "Nova rotina")))
+    }
+
+    fun updateRoutine(r: Routine) = viewModelScope.launch { dao.updateRoutine(r) }
+    fun deleteRoutine(r: Routine, onDone: () -> Unit) = viewModelScope.launch { dao.deleteRoutine(r); onDone() }
+
+    fun addRoutineItems(routineId: Long, exerciseIds: List<Long>) = viewModelScope.launch {
+        var pos = dao.routineItemsOnce(routineId).size
+        exerciseIds.forEach { dao.insertRoutineItem(RoutineExercise(routineId = routineId, exerciseId = it, position = pos++)) }
+    }
+
+    fun removeRoutineItem(routineId: Long, itemId: Long) = viewModelScope.launch {
+        dao.deleteRoutineItem(itemId)
+        dao.updateRoutineItems(dao.routineItemsOnce(routineId).mapIndexed { i, it -> it.copy(position = i) })
+    }
+
+    fun moveRoutineItem(routineId: Long, index: Int, delta: Int) = viewModelScope.launch {
+        val items = dao.routineItemsOnce(routineId).toMutableList()
+        val target = index + delta
+        if (target !in items.indices) return@launch
+        val tmp = items[index]; items[index] = items[target]; items[target] = tmp
+        dao.updateRoutineItems(items.mapIndexed { i, it -> it.copy(position = i) })
+    }
+
+    fun setRoutineTargetSets(item: RoutineExercise, sets: Int) = viewModelScope.launch {
+        dao.updateRoutineItems(listOf(item.copy(targetSets = sets.coerceIn(1, 20))))
+    }
+
+    // ---------------- Importar / exportar ----------------
+    fun importHevy(uri: Uri, onResult: (String) -> Unit) = viewModelScope.launch {
+        val msg = runCatching {
+            val input = getApplication<Application>().contentResolver.openInputStream(uri)
+                ?: error("Não consegui abrir o arquivo.")
+            val r = HevyCsvImporter(db).import(input)
+            buildString {
+                append("Importados ${r.workouts} treinos e ${r.sets} séries.")
+                if (r.newExercises > 0) append(" ${r.newExercises} exercícios novos foram criados.")
+                if (r.skipped > 0) append(" ${r.skipped} treinos já existiam e foram ignorados.")
+            }
+        }.getOrElse { "Erro ao importar: ${it.message}" }
+        onResult(msg)
+    }
+
+    /** Exporta no mesmo formato do Hevy, para poder reimportar depois. */
+    fun exportCsv(uri: Uri, onResult: (String) -> Unit) = viewModelScope.launch {
+        val msg = runCatching {
+            val fmt = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH)
+            fun d(ms: Long) = fmt.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
+            fun q(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
+            val workouts = dao.finishedWorkoutsOnce().associateBy { it.id }
+            val sets = dao.allDoneSetsOnce()
+            val sb = StringBuilder("title,start_time,end_time,description,exercise_title,set_index,set_type,weight_kg,reps\n")
+            for (s in sets) {
+                val w = workouts[s.set.workoutId] ?: continue
+                sb.append(listOf(
+                    q(w.title), q(d(w.startTime)), q(d(w.endTime ?: w.startTime)), q(w.notes), q(s.exerciseName),
+                    s.set.setIndex.toString(), q(if (s.set.isWarmup) "warmup" else "normal"),
+                    fmtKg(s.set.weightKg), s.set.reps.toString(),
+                ).joinToString(",")).append('\n')
+            }
+            getApplication<Application>().contentResolver.openOutputStream(uri)?.use {
+                it.write(sb.toString().toByteArray(Charsets.UTF_8))
+            } ?: error("Não consegui criar o arquivo.")
+            "Backup salvo com ${workouts.size} treinos."
+        }.getOrElse { "Erro ao exportar: ${it.message}" }
+        onResult(msg)
+    }
+}

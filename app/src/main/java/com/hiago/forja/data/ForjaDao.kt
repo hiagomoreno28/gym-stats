@@ -1,0 +1,183 @@
+package com.hiago.forja.data
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ForjaDao {
+    // ---------- Exercícios ----------
+    @Query("SELECT * FROM exercises ORDER BY name COLLATE NOCASE")
+    fun exercises(): Flow<List<Exercise>>
+
+    @Query("SELECT COUNT(*) FROM exercises")
+    suspend fun exerciseCount(): Int
+
+    @Query("SELECT * FROM exercises WHERE name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun exerciseByName(name: String): Exercise?
+
+    @Query("SELECT * FROM exercises WHERE id = :id")
+    fun exercise(id: Long): Flow<Exercise?>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertExercise(e: Exercise): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertExercises(list: List<Exercise>)
+
+    @Update
+    suspend fun updateExercise(e: Exercise)
+
+    @Delete
+    suspend fun deleteExercise(e: Exercise)
+
+    @Query("UPDATE workout_sets SET exerciseId = :to WHERE exerciseId = :from")
+    suspend fun moveSets(from: Long, to: Long)
+
+    @Query("UPDATE routine_exercises SET exerciseId = :to WHERE exerciseId = :from")
+    suspend fun moveRoutineItems(from: Long, to: Long)
+
+    // ---------- Rotinas ----------
+    @Query("SELECT * FROM routines ORDER BY name COLLATE NOCASE")
+    fun routines(): Flow<List<Routine>>
+
+    @Query("SELECT * FROM routines WHERE id = :id")
+    fun routine(id: Long): Flow<Routine?>
+
+    @Insert
+    suspend fun insertRoutine(r: Routine): Long
+
+    @Update
+    suspend fun updateRoutine(r: Routine)
+
+    @Delete
+    suspend fun deleteRoutine(r: Routine)
+
+    @Query(
+        "SELECT re.*, e.name AS exerciseName FROM routine_exercises re " +
+            "JOIN exercises e ON e.id = re.exerciseId WHERE re.routineId = :routineId ORDER BY re.position"
+    )
+    fun routineItems(routineId: Long): Flow<List<RoutineExerciseWithName>>
+
+    @Query("SELECT * FROM routine_exercises WHERE routineId = :routineId ORDER BY position")
+    suspend fun routineItemsOnce(routineId: Long): List<RoutineExercise>
+
+    @Insert
+    suspend fun insertRoutineItem(item: RoutineExercise): Long
+
+    @Update
+    suspend fun updateRoutineItems(items: List<RoutineExercise>)
+
+    @Query("DELETE FROM routine_exercises WHERE id = :id")
+    suspend fun deleteRoutineItem(id: Long)
+
+    // ---------- Treinos ----------
+    @Query("SELECT * FROM workouts WHERE endTime IS NULL ORDER BY startTime DESC LIMIT 1")
+    fun activeWorkout(): Flow<Workout?>
+
+    @Query("SELECT * FROM workouts WHERE id = :id")
+    fun workout(id: Long): Flow<Workout?>
+
+    @Query("SELECT * FROM workouts WHERE id = :id")
+    suspend fun workoutOnce(id: Long): Workout?
+
+    @Query("SELECT COUNT(*) FROM workouts WHERE startTime = :startTime")
+    suspend fun countWorkoutsAt(startTime: Long): Int
+
+    @Insert
+    suspend fun insertWorkout(w: Workout): Long
+
+    @Update
+    suspend fun updateWorkout(w: Workout)
+
+    @Query("DELETE FROM workouts WHERE id = :id")
+    suspend fun deleteWorkout(id: Long)
+
+    @Query(
+        "SELECT w.*, COUNT(s.id) AS setCount, " +
+            "COALESCE(SUM(CASE WHEN s.isWarmup = 0 THEN s.weightKg * s.reps ELSE 0 END), 0) AS volume, " +
+            "COUNT(DISTINCT s.exerciseId) AS exerciseCount " +
+            "FROM workouts w LEFT JOIN workout_sets s ON s.workoutId = w.id AND s.done = 1 " +
+            "WHERE w.endTime IS NOT NULL GROUP BY w.id ORDER BY w.startTime DESC"
+    )
+    fun workoutSummaries(): Flow<List<WorkoutSummary>>
+
+    // ---------- Séries ----------
+    @Query(
+        "SELECT s.*, e.name AS exerciseName, e.muscleGroup AS exerciseMuscle FROM workout_sets s " +
+            "JOIN exercises e ON e.id = s.exerciseId WHERE s.workoutId = :workoutId " +
+            "ORDER BY s.exerciseOrder, s.setIndex"
+    )
+    fun setsForWorkout(workoutId: Long): Flow<List<SetWithExercise>>
+
+    @Query("SELECT * FROM workout_sets WHERE workoutId = :workoutId ORDER BY exerciseOrder, setIndex")
+    suspend fun setsForWorkoutOnce(workoutId: Long): List<WorkoutSet>
+
+    @Query("SELECT COALESCE(MAX(exerciseOrder), -1) FROM workout_sets WHERE workoutId = :workoutId")
+    suspend fun maxExerciseOrder(workoutId: Long): Int
+
+    /** Séries feitas na última vez (treino finalizado) em que o exercício apareceu. */
+    @Query(
+        "SELECT * FROM workout_sets WHERE exerciseId = :exerciseId AND done = 1 AND workoutId = (" +
+            "SELECT w.id FROM workouts w JOIN workout_sets s2 ON s2.workoutId = w.id " +
+            "WHERE s2.exerciseId = :exerciseId AND s2.done = 1 AND w.endTime IS NOT NULL AND w.id != :excludeWorkoutId " +
+            "ORDER BY w.startTime DESC LIMIT 1) ORDER BY setIndex"
+    )
+    suspend fun lastSetsFor(exerciseId: Long, excludeWorkoutId: Long): List<WorkoutSet>
+
+    @Insert
+    suspend fun insertSet(s: WorkoutSet): Long
+
+    @Insert
+    suspend fun insertSets(list: List<WorkoutSet>)
+
+    @Update
+    suspend fun updateSet(s: WorkoutSet)
+
+    @Update
+    suspend fun updateSets(list: List<WorkoutSet>)
+
+    @Query("DELETE FROM workout_sets WHERE id = :id")
+    suspend fun deleteSet(id: Long)
+
+    @Query("DELETE FROM workout_sets WHERE workoutId = :workoutId AND exerciseOrder = :order")
+    suspend fun deleteExerciseFromWorkout(workoutId: Long, order: Int)
+
+    @Query("DELETE FROM workout_sets WHERE workoutId = :workoutId AND done = 0")
+    suspend fun deleteUndoneSets(workoutId: Long)
+
+    @Query("UPDATE workout_sets SET weightKg = :kg WHERE id = :id")
+    suspend fun setWeight(id: Long, kg: Double)
+
+    @Query("UPDATE workout_sets SET reps = :reps WHERE id = :id")
+    suspend fun setReps(id: Long, reps: Int)
+
+    @Query("UPDATE workout_sets SET done = :done WHERE id = :id")
+    suspend fun setDone(id: Long, done: Boolean)
+
+    @Query("UPDATE workout_sets SET isWarmup = :warmup WHERE id = :id")
+    suspend fun setWarmup(id: Long, warmup: Boolean)
+
+    // ---------- Backup ----------
+    @Query("SELECT * FROM workouts WHERE endTime IS NOT NULL ORDER BY startTime")
+    suspend fun finishedWorkoutsOnce(): List<Workout>
+
+    @Query(
+        "SELECT s.*, e.name AS exerciseName, e.muscleGroup AS exerciseMuscle FROM workout_sets s " +
+            "JOIN exercises e ON e.id = s.exerciseId WHERE s.done = 1 ORDER BY s.workoutId, s.exerciseOrder, s.setIndex"
+    )
+    suspend fun allDoneSetsOnce(): List<SetWithExercise>
+
+    // ---------- Estatísticas ----------
+    @Query(
+        "SELECT s.workoutId, w.startTime, s.exerciseId, e.name AS exerciseName, e.muscleGroup, " +
+            "s.weightKg, s.reps, s.isWarmup FROM workout_sets s " +
+            "JOIN workouts w ON w.id = s.workoutId JOIN exercises e ON e.id = s.exerciseId " +
+            "WHERE s.done = 1 AND w.endTime IS NOT NULL ORDER BY w.startTime"
+    )
+    fun allSetPoints(): Flow<List<SetPoint>>
+}

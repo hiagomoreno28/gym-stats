@@ -1,0 +1,44 @@
+# Forja
+
+App Android de treino, feito sob medida. Registra treinos com séries, carga e repetições, tem rotinas, timer de descanso, histórico e estatísticas. Os dados ficam no próprio celular.
+
+## Como instalar no celular
+
+1. Abra a página **Releases** deste repositório no celular e baixe o `forja.apk` da release **ultima**.
+   (Também dá para pegar em **Actions → Gerar APK → último build → Artifacts**.)
+2. Toque no arquivo. Na primeira vez, o Android pede para permitir instalar apps desta fonte: permita.
+3. Para atualizar, é só baixar o APK novo e instalar por cima. Os dados continuam lá.
+
+Cada push na branch `main` gera um APK novo automaticamente.
+
+## Trazer o histórico do Hevy
+
+No Hevy: Perfil → Configurações → Exportar e importar dados → Exportar treinos.
+No Forja: Histórico → ícone de importar/exportar → Escolher arquivo CSV.
+
+## Funções
+
+- **Treino:** começar vazio ou a partir de uma rotina. Cargas e repetições vêm preenchidas com a última vez. Marque cada série como feita, e o timer de descanso dispara sozinho (vibra no fim). Toque no número da série para marcá-la como aquecimento (A).
+- **Rotinas:** lista de exercícios com número de séries. Qualquer treino do histórico pode virar rotina.
+- **Histórico:** todos os treinos, editáveis (corrigir carga, apagar série, adicionar exercício, renomear, excluir).
+- **Exercícios:** lista com busca e grupos musculares. Criar, renomear, excluir ou juntar dois exercícios (útil depois de importar do Hevy, que usa nomes em inglês).
+- **Estatísticas:** volume por semana, treinos por semana, sequência de semanas, séries por grupo muscular, recordes e 1RM estimado por exercício, com gráfico de evolução.
+- **Backup:** exporta tudo em CSV (mesmo formato do Hevy) para reimportar quando quiser.
+
+## Para mexer no código
+
+Kotlin + Jetpack Compose + Room. Abra a pasta no Android Studio e rode, ou gere o APK com:
+
+```
+./gradlew assembleRelease
+```
+
+O APK sai em `app/build/outputs/apk/release/`.
+
+Estrutura:
+
+- `data/` – banco de dados (tabelas, consultas) e importador do Hevy
+- `MainViewModel.kt` – toda a lógica (treinos, rotinas, timer, importar/exportar)
+- `ui/` – telas (treino, histórico, exercícios, estatísticas, rotinas)
+
+A chave de assinatura `app/forja.keystore` fica no repositório de propósito: assim todo APK novo instala por cima do anterior sem perder dados. Serve só para uso pessoal; para publicar na Play Store seria preciso uma chave privada.

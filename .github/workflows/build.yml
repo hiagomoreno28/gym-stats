@@ -1,0 +1,34 @@
+name: Gerar APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compilar APK
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Renomear APK
+        run: cp app/build/outputs/apk/release/app-release.apk forja.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forja-apk
+          path: forja.apk
+      - name: Publicar na release "ultima"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ultima -y --cleanup-tag || true
+          gh release create ultima forja.apk --title "Forja (build ${{ github.run_number }})" --notes "APK gerado automaticamente a partir do commit ${{ github.sha }}." --latest

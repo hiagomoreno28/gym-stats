@@ -1,0 +1,122 @@
+package com.hiago.forja.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.hiago.forja.MainViewModel
+import com.hiago.forja.ui.exercises.ExerciseDetailScreen
+import com.hiago.forja.ui.exercises.ExercisesScreen
+import com.hiago.forja.ui.history.HistoryScreen
+import com.hiago.forja.ui.history.ImportExportScreen
+import com.hiago.forja.ui.routines.RoutineEditorScreen
+import com.hiago.forja.ui.stats.StatsScreen
+import com.hiago.forja.ui.workout.WorkoutEditorScreen
+import com.hiago.forja.ui.workout.WorkoutHomeScreen
+
+private data class Tab(val route: String, val label: String, val icon: ImageVector)
+
+private val tabs = listOf(
+    Tab("home", "Treino", Icons.Default.FitnessCenter),
+    Tab("history", "Histórico", Icons.Default.History),
+    Tab("exercises", "Exercícios", Icons.AutoMirrored.Filled.List),
+    Tab("stats", "Estatísticas", Icons.Default.BarChart),
+)
+
+object Routes {
+    fun workout(id: Long) = "workout/$id"
+    fun routine(id: Long) = "routine/$id"
+    fun exercise(id: Long) = "exercise/$id"
+    const val IMPORT = "import"
+}
+
+@Composable
+fun ForjaNav() {
+    val vm: MainViewModel = viewModel()
+    val nav = rememberNavController()
+    val backStack by nav.currentBackStackEntryAsState()
+    val current = backStack?.destination?.route
+    val showBar = tabs.any { it.route == current }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        bottomBar = {
+            if (showBar) NavigationBar {
+                tabs.forEach { tab ->
+                    NavigationBarItem(
+                        selected = current == tab.route,
+                        onClick = { nav.goTab(tab.route) },
+                        icon = { Icon(tab.icon, null) },
+                        label = { Text(tab.label) },
+                    )
+                }
+            }
+        },
+    ) { inner ->
+        Box(Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner)) {
+            NavHost(nav, startDestination = "home") {
+                composable("home") {
+                    WorkoutHomeScreen(vm, openWorkout = { nav.navigate(Routes.workout(it)) }, openRoutine = { nav.navigate(Routes.routine(it)) })
+                }
+                composable("history") {
+                    HistoryScreen(vm, openWorkout = { nav.navigate(Routes.workout(it)) }, openImport = { nav.navigate(Routes.IMPORT) })
+                }
+                composable("exercises") {
+                    ExercisesScreen(vm, openExercise = { nav.navigate(Routes.exercise(it)) })
+                }
+                composable("stats") {
+                    StatsScreen(vm, openExercise = { nav.navigate(Routes.exercise(it)) })
+                }
+                composable("workout/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
+                    WorkoutEditorScreen(
+                        vm, it.arguments!!.getLong("id"),
+                        onBack = { nav.popBackStack() },
+                        openWorkout = { id -> nav.navigate(Routes.workout(id)) { popUpTo("home") } },
+                        openRoutine = { id -> nav.navigate(Routes.routine(id)) },
+                    )
+                }
+                composable("routine/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
+                    RoutineEditorScreen(vm, it.arguments!!.getLong("id"), onBack = { nav.popBackStack() })
+                }
+                composable("exercise/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
+                    ExerciseDetailScreen(vm, it.arguments!!.getLong("id"), onBack = { nav.popBackStack() }, openWorkout = { id -> nav.navigate(Routes.workout(id)) })
+                }
+                composable(Routes.IMPORT) {
+                    ImportExportScreen(vm, onBack = { nav.popBackStack() })
+                }
+            }
+        }
+    }
+}
+
+private fun NavHostController.goTab(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
