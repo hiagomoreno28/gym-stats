@@ -17,6 +17,15 @@ interface ForjaDao {
     @Query("SELECT * FROM exercises WHERE muscleGroup = 'Outros' AND isCustom = 1")
     suspend fun ungroupedCustomExercises(): List<Exercise>
 
+    @Query("SELECT * FROM exercises")
+    suspend fun allExercisesOnce(): List<Exercise>
+
+    @Query("SELECT * FROM workouts")
+    suspend fun allWorkoutsOnce(): List<Workout>
+
+    @Query("SELECT * FROM routines")
+    suspend fun allRoutinesOnce(): List<Routine>
+
     @Query("SELECT COUNT(*) FROM exercises")
     suspend fun exerciseCount(): Int
 

@@ -2,7 +2,9 @@ package com.hiago.forja
 
 import android.app.Application
 import com.hiago.forja.data.ForjaDatabase
+import androidx.room.withTransaction
 import com.hiago.forja.data.MuscleGuess
+import com.hiago.forja.data.TextRepair
 import com.hiago.forja.data.Seed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -10,6 +12,36 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class ForjaApp : Application() {
+    /** Conserta acentos embaralhados de importações antigas do Hevy (ex.: "P锚ndulo" -> "Pêndulo"). */
+    private suspend fun repairText() = db.withTransaction {
+        val dao = db.dao()
+        for (e in dao.allExercisesOnce()) {
+            val fixedName = TextRepair.fix(e.name)
+            val fixedNote = TextRepair.fix(e.note)
+            if (fixedName == e.name && fixedNote == e.note) continue
+            val other = dao.exerciseByName(fixedName)
+            if (other != null && other.id != e.id) {
+                // já existe um exercício com o nome certo: junta os dois
+                dao.moveSets(e.id, other.id)
+                dao.moveRoutineItems(e.id, other.id)
+                dao.deleteExercise(e)
+            } else {
+                val group = if (e.muscleGroup == "Outros") MuscleGuess.guess(fixedName) else e.muscleGroup
+                dao.updateExercise(e.copy(name = fixedName, note = fixedNote, muscleGroup = group))
+            }
+        }
+        for (w in dao.allWorkoutsOnce()) {
+            val t = TextRepair.fix(w.title)
+            val n = TextRepair.fix(w.notes)
+            if (t != w.title || n != w.notes) dao.updateWorkout(w.copy(title = t, notes = n))
+        }
+        for (r in dao.allRoutinesOnce()) {
+            val n = TextRepair.fix(r.name)
+            val o = TextRepair.fix(r.notes)
+            if (n != r.name || o != r.notes) dao.updateRoutine(r.copy(name = n, notes = o))
+        }
+    }
+
     val db: ForjaDatabase by lazy { ForjaDatabase.create(this) }
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -26,6 +58,10 @@ class ForjaApp : Application() {
                     if (g != "Outros") dao.updateExercise(e.copy(muscleGroup = g))
                 }
                 prefs.edit().putBoolean("grupos_v1", true).apply()
+            }
+            if (!prefs.getBoolean("texto_v1", false)) {
+                repairText()
+                prefs.edit().putBoolean("texto_v1", true).apply()
             }
         }
     }

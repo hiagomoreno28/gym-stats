@@ -36,7 +36,7 @@ class HevyCsvImporter(private val db: ForjaDatabase) {
         val iReps = col("reps")
         require(iStart >= 0 && iEx >= 0) { "Não parece um CSV do Hevy (faltam as colunas start_time/exercise_title)." }
 
-        fun List<String>.at(i: Int) = if (i in indices) this[i].trim() else ""
+        fun List<String>.at(i: Int) = if (i in indices) TextRepair.fix(this[i].trim()) else ""
 
         // Agrupa as linhas por treino (título + horário de início), mantendo a ordem.
         val groups = LinkedHashMap<String, MutableList<List<String>>>()
