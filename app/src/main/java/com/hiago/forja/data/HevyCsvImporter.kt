@@ -75,7 +75,7 @@ class HevyCsvImporter(private val db: ForjaDatabase) {
                     val existing = dao.exerciseByName(exName)
                     val exerciseId = existing?.id ?: run {
                         newExercises++
-                        dao.insertExercise(Exercise(name = exName, muscleGroup = "Outros", isCustom = true))
+                        dao.insertExercise(Exercise(name = exName, muscleGroup = MuscleGuess.guess(exName), isCustom = true))
                     }
                     val exOrder = order.getOrPut(exName) { order.size }
                     val idx = r.at(iSetIdx).toIntOrNull() ?: counters[exName] ?: 0

@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -132,6 +133,75 @@ fun HorizontalBars(items: List<Pair<String, Double>>, valueLabel: (Double) -> St
                 }
                 Text(valueLabel(v), Modifier.weight(0.15f), textAlign = TextAlign.End, style = MaterialTheme.typography.bodySmall)
             }
+        }
+    }
+}
+
+/**
+ * Gráfico de radar com duas séries (atual e anterior).
+ * [axes] em sentido horário começando no canto superior esquerdo.
+ */
+@Composable
+fun RadarChart(
+    axes: List<String>,
+    current: List<Double>,
+    previous: List<Double>,
+    modifier: Modifier = Modifier,
+    currentColor: Color = MaterialTheme.colorScheme.primary,
+    previousColor: Color = Color(0xFF9A9AA0),
+) {
+    val grid = MaterialTheme.colorScheme.outlineVariant
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val textPx = with(density) { 13.dp.toPx() }
+    val max = (current + previous).maxOrNull()?.takeIf { it > 0 } ?: 1.0
+    Canvas(modifier.fillMaxWidth().height(300.dp)) {
+        val n = axes.size
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val r = minOf(size.width, size.height) / 2f * 0.72f
+        fun angle(i: Int) = Math.toRadians(-120.0 + 360.0 / n * i)
+        fun point(i: Int, frac: Double) = Offset(
+            (cx + r * frac * kotlin.math.cos(angle(i))).toFloat(),
+            (cy + r * frac * kotlin.math.sin(angle(i))).toFloat(),
+        )
+        // grade
+        for (level in 1..5) {
+            val p = Path()
+            for (i in 0 until n) {
+                val pt = point(i, level / 5.0)
+                if (i == 0) p.moveTo(pt.x, pt.y) else p.lineTo(pt.x, pt.y)
+            }
+            p.close()
+            drawPath(p, grid, style = Stroke(1.dp.toPx()))
+        }
+        for (i in 0 until n) drawLine(grid, Offset(cx, cy), point(i, 1.0), 1.dp.toPx())
+
+        fun series(values: List<Double>, color: Color) {
+            val p = Path()
+            values.forEachIndexed { i, v ->
+                val pt = point(i, (v / max).coerceIn(0.0, 1.0))
+                if (i == 0) p.moveTo(pt.x, pt.y) else p.lineTo(pt.x, pt.y)
+            }
+            p.close()
+            drawPath(p, color.copy(alpha = 0.28f))
+            drawPath(p, color, style = Stroke(2.dp.toPx()))
+        }
+        series(previous, previousColor)
+        series(current, currentColor)
+
+        val paint = android.graphics.Paint().apply {
+            isAntiAlias = true
+            textSize = textPx
+            this.color = android.graphics.Color.argb(
+                (labelColor.alpha * 255).toInt(), (labelColor.red * 255).toInt(),
+                (labelColor.green * 255).toInt(), (labelColor.blue * 255).toInt(),
+            )
+            textAlign = android.graphics.Paint.Align.CENTER
+        }
+        axes.forEachIndexed { i, label ->
+            val pt = point(i, 1.2)
+            drawContext.canvas.nativeCanvas.drawText(label, pt.x, pt.y + textPx / 3f, paint)
         }
     }
 }

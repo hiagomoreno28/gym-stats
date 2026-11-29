@@ -14,6 +14,9 @@ interface ForjaDao {
     @Query("SELECT * FROM exercises ORDER BY name COLLATE NOCASE")
     fun exercises(): Flow<List<Exercise>>
 
+    @Query("SELECT * FROM exercises WHERE muscleGroup = 'Outros' AND isCustom = 1")
+    suspend fun ungroupedCustomExercises(): List<Exercise>
+
     @Query("SELECT COUNT(*) FROM exercises")
     suspend fun exerciseCount(): Int
 
@@ -174,7 +177,7 @@ interface ForjaDao {
 
     // ---------- Estatísticas ----------
     @Query(
-        "SELECT s.workoutId, w.startTime, s.exerciseId, e.name AS exerciseName, e.muscleGroup, " +
+        "SELECT s.workoutId, w.startTime, w.endTime, s.exerciseId, e.name AS exerciseName, e.muscleGroup, " +
             "s.weightKg, s.reps, s.isWarmup FROM workout_sets s " +
             "JOIN workouts w ON w.id = s.workoutId JOIN exercises e ON e.id = s.exerciseId " +
             "WHERE s.done = 1 AND w.endTime IS NOT NULL ORDER BY w.startTime"

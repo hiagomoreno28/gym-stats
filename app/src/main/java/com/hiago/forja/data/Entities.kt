@@ -94,6 +94,7 @@ data class WorkoutSummary(
 data class SetPoint(
     val workoutId: Long,
     val startTime: Long,
+    val endTime: Long?,
     val exerciseId: Long,
     val exerciseName: String,
     val muscleGroup: String,
