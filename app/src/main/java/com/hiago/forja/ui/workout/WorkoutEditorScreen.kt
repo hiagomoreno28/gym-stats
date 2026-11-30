@@ -12,6 +12,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import com.hiago.forja.data.SetType
+import com.hiago.forja.ui.demo.ExerciseDemoDialog
+import com.hiago.forja.ui.demo.ExerciseThumb
 import com.hiago.forja.data.WorkoutSet
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -260,6 +262,7 @@ private fun ExerciseBlock(
     var restDialog by remember { mutableStateOf(false) }
     var noteDialog by remember { mutableStateOf(false) }
     var typeSheetFor by remember { mutableStateOf<WorkoutSet?>(null) }
+    var demoOpen by remember { mutableStateOf(false) }
     val restDefault by vm.restDefault.collectAsStateWithLifecycle()
 
     // séries da última vez que este exercício foi feito (coluna "Anterior")
@@ -272,8 +275,11 @@ private fun ExerciseBlock(
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.padding(end = 10.dp).clickable { demoOpen = true }) {
+                    ExerciseThumb(first.exerciseName, first.muscleGroup, 44.dp)
+                }
                 Text(
-                    first.exerciseName, Modifier.weight(1f),
+                    first.exerciseName, Modifier.weight(1f).clickable { demoOpen = true },
                     color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                 )
@@ -376,6 +382,7 @@ private fun ExerciseBlock(
             Spacer(Modifier.size(24.dp))
         }
     }
+    if (demoOpen) ExerciseDemoDialog(first.exerciseName, first.muscleGroup) { demoOpen = false }
     if (restDialog) RestPickerDialog(
         current = first.exerciseRest, default = restDefault,
         onDismiss = { restDialog = false },

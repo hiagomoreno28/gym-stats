@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.text.style.TextAlign
+import com.hiago.forja.ui.demo.ExerciseDemo
+import com.hiago.forja.ui.demo.ExerciseThumb
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -82,9 +86,16 @@ fun ExercisesScreen(vm: MainViewModel, openExercise: (Long) -> Unit) {
             GroupChips(group, { group = it })
             LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
                 items(filtered, key = { it.id }) { e ->
-                    Column(Modifier.fillMaxWidth().clickable { openExercise(e.id) }.padding(vertical = 12.dp)) {
-                        Text(e.name, style = MaterialTheme.typography.bodyLarge)
-                        Text(e.muscleGroup, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        Modifier.fillMaxWidth().clickable { openExercise(e.id) }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ExerciseThumb(e.name, e.muscleGroup, 52.dp)
+                        Spacer(Modifier.size(12.dp))
+                        Column {
+                            Text(e.name, style = MaterialTheme.typography.bodyLarge)
+                            Text(e.muscleGroup, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     HorizontalDivider()
                 }
@@ -145,6 +156,17 @@ fun ExerciseDetailScreen(vm: MainViewModel, exerciseId: Long, onBack: () -> Unit
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp)) {
             item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                    ExerciseDemo(e.name, e.muscleGroup, Modifier.fillMaxWidth().height(300.dp))
+                    Text(
+                        "Arraste para os lados para girar",
+                        Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Spacer(Modifier.size(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatTile("Maior carga", "${fmtKg(bestWeight)} kg", Modifier.weight(1f))
                     StatTile("1RM estimado", "${fmtKg(Math.round(best1rm * 10) / 10.0)} kg", Modifier.weight(1f))

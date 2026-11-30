@@ -58,6 +58,7 @@ import com.hiago.forja.fmtShort
 import com.hiago.forja.fmtVolume
 import com.hiago.forja.toLocalDate
 import com.hiago.forja.ui.components.BarChart
+import com.hiago.forja.ui.demo.ExerciseThumb
 import com.hiago.forja.ui.components.RadarChart
 import com.hiago.forja.ui.components.SectionTitle
 import com.hiago.forja.ui.components.StatTile
@@ -222,9 +223,7 @@ fun StatsScreen(vm: MainViewModel, openExercise: (Long) -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val c = groupColors[t.group] ?: MaterialTheme.colorScheme.outline
-                    Box(Modifier.size(48.dp).background(c.copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.FitnessCenter, null, tint = c)
-                    }
+                    ExerciseThumb(t.name, t.group, 52.dp, background = c.copy(alpha = 0.18f))
                     Spacer(Modifier.size(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(t.name, style = MaterialTheme.typography.bodyLarge)
