@@ -1,6 +1,7 @@
 package com.hiago.forja.ui.stats
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiago.forja.MainViewModel
 import com.hiago.forja.data.SetPoint
@@ -151,7 +153,7 @@ fun StatsScreen(vm: MainViewModel, openExercise: (Long) -> Unit, openBody: () ->
     }.sortedByDescending { it.lastDate }
     val labels = weekStarts.mapIndexed { i, d -> if (i % 3 == (weeks - 1) % 3) fmtShort(d) else "" }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Estatísticas", fontWeight = FontWeight.Bold) }) }) { pad ->
+    Scaffold(topBar = { TopAppBar(title = { Text("Estatísticas", style = MaterialTheme.typography.headlineMedium) }) }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp)) {
             item {
                 com.hiago.forja.ui.body.BodySummaryCard(vm, openBody)
@@ -172,13 +174,14 @@ fun StatsScreen(vm: MainViewModel, openExercise: (Long) -> Unit, openBody: () ->
                 Box(Modifier.fillMaxWidth()) {
                     Row(
                         Modifier.fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(14.dp))
+                            .border(com.hiago.forja.ui.theme.BordaCard, RoundedCornerShape(14.dp))
                             .clickable { periodMenu = true }
                             .padding(vertical = 14.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(period.label, style = MaterialTheme.typography.titleMedium)
+                        Text(period.label.uppercase(), style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, letterSpacing = 1.sp))
                         Spacer(Modifier.size(6.dp))
                         Icon(Icons.Default.KeyboardArrowDown, null)
                     }
@@ -302,8 +305,8 @@ private fun LegendDot(color: Color, label: String) {
 private fun DeltaTile(label: String, value: String, delta: Double, fmt: (Double) -> String, modifier: Modifier = Modifier) {
     Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard) {
         Column(Modifier.padding(14.dp)) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(label.uppercase(), style = com.hiago.forja.ui.theme.Rotulo, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = com.hiago.forja.ui.theme.NumeroGrande.copy(fontSize = 30.sp, lineHeight = 32.sp), maxLines = 1)
             val up = delta > 0
             val color = when {
                 delta > 0 -> Color(0xFF3DDC84)

@@ -71,7 +71,7 @@ fun ExercisesScreen(vm: MainViewModel, openExercise: (Long) -> Unit) {
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Exercícios", fontWeight = FontWeight.Bold) }) },
+        topBar = { TopAppBar(title = { Text("Exercícios", style = MaterialTheme.typography.headlineMedium) }) },
         floatingActionButton = {
             FloatingActionButton(onClick = { creating = true }) { Icon(Icons.Default.Add, "Novo exercício") }
         },

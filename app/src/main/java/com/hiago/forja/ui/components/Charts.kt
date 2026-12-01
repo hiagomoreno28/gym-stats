@@ -52,8 +52,13 @@ fun BarChart(
                 drawRoundRect(track, Offset(x, 0f), Size(bw, size.height), CornerRadius(4.dp.toPx()))
                 val h = (v / max * size.height).toFloat()
                 if (h > 0f) {
-                    val c = if (highlightLast && i == n - 1) color else color.copy(alpha = 0.6f)
-                    drawRoundRect(c, Offset(x, size.height - h), Size(bw, h), CornerRadius(4.dp.toPx()))
+                    val strong = highlightLast && i == n - 1
+                    val top = if (strong) color else color.copy(alpha = 0.75f)
+                    val bottom = if (strong) color.copy(alpha = 0.55f) else color.copy(alpha = 0.2f)
+                    drawRoundRect(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bottom), startY = size.height - h, endY = size.height),
+                        Offset(x, size.height - h), Size(bw, h), CornerRadius(4.dp.toPx()),
+                    )
                 }
             }
         }
@@ -105,8 +110,18 @@ fun LineChart(
                     moveTo(pts[0].x, pts[0].y)
                     pts.drop(1).forEach { lineTo(it.x, it.y) }
                 }
-                drawPath(path, color, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
-                pts.forEach { drawCircle(color, 3.5.dp.toPx(), it) }
+                // área preenchida com degradê embaixo da linha
+                val area = Path().apply {
+                    addPath(path)
+                    lineTo(pts.last().x, size.height)
+                    lineTo(pts.first().x, size.height)
+                    close()
+                }
+                drawPath(area, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha = 0.35f), color.copy(alpha = 0f))))
+                drawPath(path, color, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                pts.forEach { drawCircle(color, 3.dp.toPx(), it) }
+                drawCircle(color.copy(alpha = 0.3f), 8.dp.toPx(), pts.last())
+                drawCircle(color, 4.5.dp.toPx(), pts.last())
             }
         }
         Row(Modifier.fillMaxWidth()) {

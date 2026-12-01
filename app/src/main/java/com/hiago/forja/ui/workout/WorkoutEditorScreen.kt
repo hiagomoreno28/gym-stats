@@ -80,6 +80,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiago.forja.MainViewModel
 import com.hiago.forja.data.SetWithExercise
@@ -229,11 +230,7 @@ fun WorkoutEditorScreen(
                 ExerciseBlock(vm, w, group, active, isFirst = group === groups.first(), isLast = group === groups.last())
             }
             item {
-                OutlinedButton(onClick = { picker = true }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Add, null)
-                    Spacer(Modifier.size(8.dp))
-                    Text("Adicionar exercício")
-                }
+                com.hiago.forja.ui.components.GradientButton("Adicionar exercício", { picker = true }, Modifier.fillMaxWidth(), Icons.Default.Add)
                 if (active && sets.isNotEmpty()) Text(
                     "Ao finalizar, séries não marcadas como feitas são descartadas.",
                     style = MaterialTheme.typography.bodySmall,
@@ -281,9 +278,9 @@ fun WorkoutEditorScreen(
 @Composable
 private fun SummaryCell(label: String, value: String, modifier: Modifier = Modifier, highlight: Boolean = false) {
     Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label.uppercase(), style = com.hiago.forja.ui.theme.Rotulo, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
-            value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+            value, style = com.hiago.forja.ui.theme.NumeroGrande.copy(fontSize = 28.sp, lineHeight = 30.sp), maxLines = 1,
             color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -330,7 +327,7 @@ private fun ExerciseBlock(
                 Text(
                     first.exerciseName, Modifier.weight(1f).clickable { demoOpen = true },
                     color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, lineHeight = 24.sp),
                 )
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Opções") }
@@ -522,19 +519,19 @@ private fun SetRow(
     onLabelClick: () -> Unit,
 ) {
     val set = s.set
-    val doneBg = if (set.done) Verde.copy(alpha = 0.12f) else Color.Transparent
+    val doneBg = if (set.done) Verde.copy(alpha = 0.10f) else Color.Transparent
     Row(
         Modifier.fillMaxWidth().background(doneBg, RoundedCornerShape(8.dp)).padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier.width(44.dp).padding(end = 4.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(10.dp))
                 .clickable(onClick = onLabelClick).padding(vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (isRecord) Icon(Icons.Default.EmojiEvents, "Recorde", Modifier.size(20.dp), tint = Color(0xFFFFC23D))
-            else Text(label, fontWeight = FontWeight.Bold, color = typeColor(set.setType))
+            else Text(label, style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 20.sp), color = typeColor(set.setType))
         }
         Text(
             prev?.let { "${fmtKg(it.weightKg)}kg × ${it.reps}" } ?: "–",
@@ -560,8 +557,8 @@ private fun SetRow(
         )
         IconButton(onClick = { vm.toggleDone(set, s.exerciseRest, active, s.exerciseName, workoutStart) }, modifier = Modifier.width(48.dp)) {
             Box(
-                Modifier.size(32.dp).background(
-                    if (set.done) Verde else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp),
+                Modifier.size(34.dp).background(
+                    if (set.done) Verde else MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(10.dp),
                 ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -583,22 +580,31 @@ private fun RestBar(
     onStart: () -> Unit,
     onSkip: () -> Unit,
 ) {
-    Surface(color = if (remaining != null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column {
+        HorizontalDivider(color = if (remaining != null) MaterialTheme.colorScheme.primary else com.hiago.forja.ui.theme.Linha, thickness = if (remaining != null) 2.dp else 1.dp)
         Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth()
+                .background(if (remaining != null) com.hiago.forja.ui.theme.GradienteCard else androidx.compose.ui.graphics.SolidColor(Color.Transparent))
+                .navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(if (remaining != null) "Descanso" else "Descanso padrão", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    if (remaining != null) "DESCANSO" else "DESCANSO PADRÃO", style = com.hiago.forja.ui.theme.Rotulo,
+                    color = if (remaining != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text(
                     fmtClock((remaining ?: default).toLong()),
-                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                    style = com.hiago.forja.ui.theme.NumeroGrande,
+                    color = if (remaining != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
             }
             TextButton(onClick = onMinus) { Text("-15s") }
             TextButton(onClick = onPlus) { Text("+15s") }
             if (remaining != null) Button(onClick = onSkip) { Text("Pular") }
             else OutlinedButton(onClick = onStart) { Text("Iniciar") }
+        }
         }
     }
 }

@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiago.forja.MainViewModel
 import com.hiago.forja.fmtDate
@@ -61,7 +62,7 @@ fun HistoryScreen(vm: MainViewModel, openWorkout: (Long) -> Unit, openImport: ()
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Histórico", fontWeight = FontWeight.Bold) },
+                title = { Text("Histórico", style = MaterialTheme.typography.headlineMedium) },
                 actions = {
                     IconButton(onClick = openCalendar) { Icon(Icons.Default.CalendarMonth, "Calendário") }
                     IconButton(onClick = openImport) { Icon(Icons.Default.ImportExport, "Importar / exportar") }
@@ -97,10 +98,10 @@ fun HistoryScreen(vm: MainViewModel, openWorkout: (Long) -> Unit, openImport: ()
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard,
                     ) {
                         Column(Modifier.padding(16.dp)) {
-                            Text(s.workout.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(s.workout.title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 26.sp), maxLines = 1)
                             Text(fmtDate(s.workout.startTime), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.size(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Spacer(Modifier.size(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                                 Metric("Duração", fmtDuration((s.workout.endTime ?: s.workout.startTime) - s.workout.startTime))
                                 Metric("Volume", fmtVolume(s.volume))
                                 Metric("Exercícios", s.exerciseCount.toString())
@@ -117,8 +118,8 @@ fun HistoryScreen(vm: MainViewModel, openWorkout: (Long) -> Unit, openImport: ()
 @Composable
 private fun Metric(label: String, value: String) {
     Column {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Text(label.uppercase(), style = com.hiago.forja.ui.theme.Rotulo.copy(fontSize = 10.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, lineHeight = 22.sp))
     }
 }
 
