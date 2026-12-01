@@ -37,6 +37,7 @@ import com.hiago.forja.ui.routines.RoutineEditorScreen
 import com.hiago.forja.ui.stats.StatsScreen
 import com.hiago.forja.ui.workout.WorkoutEditorScreen
 import com.hiago.forja.ui.workout.WorkoutHomeScreen
+import com.hiago.forja.ui.workout.WorkoutSummaryScreen
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
@@ -97,6 +98,16 @@ fun ForjaNav() {
                         onBack = { nav.popBackStack() },
                         openWorkout = { id -> nav.navigate(Routes.workout(id)) { popUpTo("home") } },
                         openRoutine = { id -> nav.navigate(Routes.routine(id)) },
+                        openSummary = { id ->
+                            nav.navigate("summary/$id") { popUpTo("workout/{id}") { inclusive = true } }
+                        },
+                    )
+                }
+                composable("summary/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
+                    WorkoutSummaryScreen(
+                        vm, it.arguments!!.getLong("id"),
+                        onClose = { nav.popBackStack() },
+                        openExercise = { id -> nav.navigate(Routes.exercise(id)) },
                     )
                 }
                 composable("routine/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {

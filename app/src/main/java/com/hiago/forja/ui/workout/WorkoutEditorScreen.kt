@@ -20,6 +20,12 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import com.hiago.forja.data.SetType
+import com.hiago.forja.data.Bests
+import com.hiago.forja.data.Records
+import com.hiago.forja.data.RecordType
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import com.hiago.forja.ui.demo.ExerciseDemoDialog
 import com.hiago.forja.ui.demo.ExerciseThumb
 import com.hiago.forja.data.WorkoutSet
@@ -99,6 +105,7 @@ fun WorkoutEditorScreen(
     onBack: () -> Unit,
     openWorkout: (Long) -> Unit,
     openRoutine: (Long) -> Unit,
+    openSummary: (Long) -> Unit = {},
 ) {
     val workout by remember(workoutId) { vm.dao.workout(workoutId) }.collectAsStateWithLifecycle(null)
     val sets by remember(workoutId) { vm.dao.setsForWorkout(workoutId) }.collectAsStateWithLifecycle(emptyList())
@@ -135,7 +142,22 @@ fun WorkoutEditorScreen(
     val doneSets = sets.filter { it.set.done }
     val volume = doneSets.filter { !it.set.isWarmup }.sumOf { it.set.weightKg * it.set.reps }
 
+    // aviso de recorde
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        vm.prEvents.collect { ev ->
+            val h = ev.hits.first()
+            val unit = if (h.type == RecordType.SET_VOLUME) " kg" else " kg"
+            snackbar.showSnackbar(
+                "🏆 Recorde! ${ev.exerciseName}: ${h.type.label} ${fmtKg(Math.round(h.value * 10) / 10.0)}$unit " +
+                    "(antes ${fmtKg(Math.round(h.previous * 10) / 10.0)}$unit)",
+                withDismissAction = true,
+            )
+        }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
@@ -157,6 +179,10 @@ fun WorkoutEditorScreen(
                         DropdownMenuItem(text = { Text("Renomear") }, onClick = { menu = false; renaming = true })
                         DropdownMenuItem(text = { Text("Anotações") }, onClick = { menu = false; editingNotes = true })
                         DropdownMenuItem(text = { Text("Salvar como rotina") }, onClick = { menu = false; vm.saveWorkoutAsRoutine(w, openRoutine) })
+                        if (!active) DropdownMenuItem(
+                            text = { Text("Ver resumo") },
+                            onClick = { menu = false; openSummary(w.id) },
+                        )
                         if (!active) DropdownMenuItem(
                             text = { Text("Repetir este treino") },
                             enabled = activeWorkout == null,
@@ -240,7 +266,7 @@ fun WorkoutEditorScreen(
             else if (pending > 0) "$pending série(s) não marcadas serão descartadas." else "Bom treino! 💪",
             confirm = "Finalizar",
             onDismiss = { confirmFinish = false },
-            onConfirm = { vm.finishWorkout(w, onBack) },
+            onConfirm = { vm.finishWorkout(w) { openSummary(w.id) } },
         )
     }
     if (confirmDelete) ConfirmDialog(
@@ -285,6 +311,10 @@ private fun ExerciseBlock(
     val restDefault by vm.restDefault.collectAsStateWithLifecycle()
 
     // séries da última vez que este exercício foi feito (coluna "Anterior")
+    // melhores marcas antes deste treino (para o troféu nas séries)
+    val bests by produceState(Bests(null, null, null), exerciseId, w.startTime) {
+        value = vm.dao.bestsBefore(exerciseId, w.startTime)
+    }
     val previous by produceState(emptyList<WorkoutSet>(), exerciseId, w.id) {
         value = vm.dao.lastSetsFor(exerciseId, w.id)
     }
@@ -353,7 +383,7 @@ private fun ExerciseBlock(
                     else -> (++n).toString()
                 }
                 key(s.set.id) {
-                    SetRow(vm, s, label, prev, active, onLabelClick = { typeSheetFor = s.set })
+                    SetRow(vm, s, label, prev, active, isRecord = Records.hits(s.set, bests).isNotEmpty(), workoutStart = w.startTime, onLabelClick = { typeSheetFor = s.set })
                 }
             }
             TextButton(onClick = { vm.addSet(w, exerciseId, order) }, modifier = Modifier.fillMaxWidth()) {
@@ -487,6 +517,8 @@ private fun SetRow(
     label: String,
     prev: WorkoutSet?,
     active: Boolean,
+    isRecord: Boolean,
+    workoutStart: Long,
     onLabelClick: () -> Unit,
 ) {
     val set = s.set
@@ -501,7 +533,8 @@ private fun SetRow(
                 .clickable(onClick = onLabelClick).padding(vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(label, fontWeight = FontWeight.Bold, color = typeColor(set.setType))
+            if (isRecord) Icon(Icons.Default.EmojiEvents, "Recorde", Modifier.size(20.dp), tint = Color(0xFFFFC23D))
+            else Text(label, fontWeight = FontWeight.Bold, color = typeColor(set.setType))
         }
         Text(
             prev?.let { "${fmtKg(it.weightKg)}kg × ${it.reps}" } ?: "–",
@@ -525,7 +558,7 @@ private fun SetRow(
             decimal = false, modifier = Modifier.weight(1f),
             placeholder = set.targetReps.ifBlank { prev?.reps?.toString() ?: "–" },
         )
-        IconButton(onClick = { vm.toggleDone(set, s.exerciseRest, active) }, modifier = Modifier.width(48.dp)) {
+        IconButton(onClick = { vm.toggleDone(set, s.exerciseRest, active, s.exerciseName, workoutStart) }, modifier = Modifier.width(48.dp)) {
             Box(
                 Modifier.size(32.dp).background(
                     if (set.done) Verde else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp),

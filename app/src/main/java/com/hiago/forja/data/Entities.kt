@@ -111,6 +111,9 @@ data class WorkoutSummary(
     val exerciseCount: Int,
 )
 
+/** Melhores marcas de um exercício (antes de um certo treino). */
+data class Bests(val maxKg: Double?, val max1rm: Double?, val maxVol: Double?)
+
 data class SetPoint(
     val workoutId: Long,
     val startTime: Long,

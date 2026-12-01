@@ -189,6 +189,23 @@ interface ForjaDao {
     )
     suspend fun allDoneSetsOnce(): List<SetWithExercise>
 
+    @Query(
+        "SELECT MAX(s.weightKg) AS maxKg, " +
+            "MAX(CASE WHEN s.reps = 1 THEN s.weightKg ELSE s.weightKg * (1 + s.reps / 30.0) END) AS max1rm, " +
+            "MAX(s.weightKg * s.reps) AS maxVol " +
+            "FROM workout_sets s JOIN workouts w ON w.id = s.workoutId " +
+            "WHERE s.exerciseId = :exerciseId AND s.done = 1 AND s.isWarmup = 0 AND s.reps > 0 AND s.weightKg > 0 " +
+            "AND w.endTime IS NOT NULL AND w.startTime < :before"
+    )
+    suspend fun bestsBefore(exerciseId: Long, before: Long): Bests
+
+    /** Último treino finalizado parecido (mesma rotina ou mesmo nome) antes de [before]. */
+    @Query(
+        "SELECT * FROM workouts WHERE endTime IS NOT NULL AND startTime < :before AND id != :excludeId " +
+            "AND ((:routineId IS NOT NULL AND routineId = :routineId) OR title = :title) ORDER BY startTime DESC LIMIT 1"
+    )
+    suspend fun previousSimilar(before: Long, excludeId: Long, routineId: Long?, title: String): Workout?
+
     // ---------- Estatísticas ----------
     @Query(
         "SELECT s.workoutId, w.startTime, w.endTime, s.exerciseId, e.name AS exerciseName, e.muscleGroup, " +

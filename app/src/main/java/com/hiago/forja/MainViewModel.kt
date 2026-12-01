@@ -10,6 +10,12 @@ import com.hiago.forja.data.HevyCsvImporter
 import com.hiago.forja.data.Routine
 import com.hiago.forja.data.RoutineExercise
 import com.hiago.forja.data.SetType
+import com.hiago.forja.data.RecordHit
+import com.hiago.forja.data.RecordType
+import com.hiago.forja.data.Records
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import com.hiago.forja.data.Workout
 import com.hiago.forja.data.WorkoutSet
 import kotlinx.coroutines.Job
@@ -176,13 +182,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun deleteSet(id: Long) = viewModelScope.launch { dao.deleteSet(id) }
 
-    fun toggleDone(set: WorkoutSet, restSeconds: Int?, workoutActive: Boolean) = viewModelScope.launch {
+    /** Recorde batido numa série, para o aviso na tela de treino. */
+    data class PrEvent(val exerciseName: String, val hits: List<RecordHit>)
+    private val _prEvents = MutableSharedFlow<PrEvent>(extraBufferCapacity = 8)
+    val prEvents: SharedFlow<PrEvent> = _prEvents.asSharedFlow()
+
+    fun toggleDone(set: WorkoutSet, restSeconds: Int?, workoutActive: Boolean, exerciseName: String = "", workoutStart: Long = 0L) = viewModelScope.launch {
         val nowDone = !set.done
+        var reps = set.reps
         if (nowDone && set.reps == 0) {
             // sem reps digitadas: usa a meta da rotina (primeiro número da faixa)
-            Regex("\\d+").find(set.targetReps)?.value?.toIntOrNull()?.let { dao.setReps(set.id, it) }
+            Regex("\\d+").find(set.targetReps)?.value?.toIntOrNull()?.let { dao.setReps(set.id, it); reps = it }
         }
         dao.setDone(set.id, nowDone)
+        if (nowDone && workoutActive) {
+            val hits = Records.hits(set.copy(done = true, reps = reps), dao.bestsBefore(set.exerciseId, workoutStart))
+            if (hits.isNotEmpty()) {
+                _prEvents.tryEmit(PrEvent(exerciseName, hits))
+                celebrate()
+            }
+        }
         val seconds = restSeconds ?: RestTimer.defaultSeconds.value
         if (nowDone && workoutActive && seconds > 0) startRest(seconds)
     }
@@ -210,6 +229,61 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             })
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun celebrate() {
+        val v = ctx.getSystemService(android.os.Vibrator::class.java) ?: return
+        v.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 80, 80, 80, 80, 250), -1))
+    }
+
+    // ---------------- Resumo do treino ----------------
+    data class ExerciseReport(val exerciseId: Long, val name: String, val group: String, val sets: Int, val bestSet: String, val records: List<RecordHit>)
+    data class WorkoutReport(
+        val workout: Workout,
+        val durationMs: Long,
+        val volume: Double,
+        val sets: Int,
+        val exercises: List<ExerciseReport>,
+        val previous: Workout?,
+        val prevDurationMs: Long?,
+        val prevVolume: Double?,
+        val prevSets: Int?,
+    ) {
+        val recordCount get() = exercises.sumOf { it.records.size }
+    }
+
+    suspend fun buildReport(workoutId: Long): WorkoutReport? {
+        val w = dao.workoutOnce(workoutId) ?: return null
+        val all = dao.allDoneSetsOnce().filter { it.set.workoutId == w.id }
+        val work = all.filter { !it.set.isWarmup }
+        val exercises = all.groupBy { it.set.exerciseOrder }.toSortedMap().values.map { list ->
+            val first = list.first()
+            val normal = list.filter { !it.set.isWarmup }
+            val bests = dao.bestsBefore(first.set.exerciseId, w.startTime)
+            // melhor valor de cada tipo neste treino, comparado com o histórico
+            val records = RecordType.entries.mapNotNull { type ->
+                normal.flatMap { Records.hits(it.set, bests) }.filter { it.type == type }.maxByOrNull { it.value }
+            }
+            val best = normal.maxByOrNull { com.hiago.forja.e1rm(it.set.weightKg, it.set.reps) }
+            ExerciseReport(
+                first.set.exerciseId, first.exerciseName, first.muscleGroup, normal.size,
+                best?.let { "${fmtKg(it.set.weightKg)} kg × ${it.set.reps}" } ?: "–", records,
+            )
+        }
+        val prev = dao.previousSimilar(w.startTime, w.id, w.routineId, w.title)
+        val prevSets = prev?.let { p -> dao.setsForWorkoutOnce(p.id).filter { it.done && !it.isWarmup } }
+        return WorkoutReport(
+            workout = w,
+            durationMs = ((w.endTime ?: System.currentTimeMillis()) - w.startTime).coerceAtLeast(0),
+            volume = work.sumOf { it.set.weightKg * it.set.reps },
+            sets = work.size,
+            exercises = exercises,
+            previous = prev,
+            prevDurationMs = prev?.let { ((it.endTime ?: it.startTime) - it.startTime).coerceAtLeast(0) },
+            prevVolume = prevSets?.sumOf { it.weightKg * it.reps },
+            prevSets = prevSets?.size,
+        )
     }
 
     fun updateWorkout(w: Workout) = viewModelScope.launch { dao.updateWorkout(w) }
