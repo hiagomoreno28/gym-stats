@@ -1,6 +1,24 @@
 package com.hiago.forja.ui.workout
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.unit.sp
+import com.hiago.forja.ui.components.GradientButton
+import com.hiago.forja.ui.theme.BordaCard
+import com.hiago.forja.ui.theme.GradienteCard
+import com.hiago.forja.ui.theme.GradienteForja
+import com.hiago.forja.ui.theme.NumeroGrande
+import com.hiago.forja.ui.theme.Rotulo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,40 +66,53 @@ fun WorkoutHomeScreen(vm: MainViewModel, openWorkout: (Long) -> Unit, openRoutin
     val active by vm.activeWorkout.collectAsStateWithLifecycle()
     val routines by vm.routines.collectAsStateWithLifecycle()
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Treino", fontWeight = FontWeight.Bold) }) }) { pad ->
+    Scaffold { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            item {
+                val hour = java.time.LocalTime.now().hour
+                Column(Modifier.padding(top = 12.dp, bottom = 6.dp)) {
+                    Text("FORJA", style = Rotulo.copy(letterSpacing = 3.sp), color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        when (hour) { in 5..11 -> "Bom dia."; in 12..17 -> "Boa tarde."; else -> "Boa noite." },
+                        style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text("Bora treinar.", style = MaterialTheme.typography.displaySmall)
+                }
+            }
             item {
                 val a = active
                 if (a != null) {
                     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
                     LaunchedEffect(a.id) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
-                    Card(
-                        Modifier.fillMaxWidth().clickable { openWorkout(a.id) },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(GradienteCard)
+                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(22.dp))
+                            .clickable { openWorkout(a.id) }
+                            .padding(18.dp),
                     ) {
-                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Treino em andamento", style = MaterialTheme.typography.labelLarge)
-                                Text(a.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text(fmtClock((now - a.startTime) / 1000), style = MaterialTheme.typography.bodyMedium)
-                            }
-                            Button(onClick = { openWorkout(a.id) }) { Text("Continuar") }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+                            Spacer(Modifier.size(8.dp))
+                            Text("EM ANDAMENTO", style = Rotulo, color = MaterialTheme.colorScheme.primary)
                         }
+                        Spacer(Modifier.size(6.dp))
+                        Text(a.title, style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+                        Text(
+                            fmtClock((now - a.startTime) / 1000),
+                            style = NumeroGrande.copy(fontSize = 56.sp, lineHeight = 58.sp),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.size(10.dp))
+                        GradientButton("Continuar treino", { openWorkout(a.id) }, Modifier.fillMaxWidth(), Icons.Default.PlayArrow)
                     }
                 } else {
-                    Button(
-                        onClick = { vm.startEmptyWorkout(openWorkout) },
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(vertical = 14.dp),
-                    ) {
-                        Icon(Icons.Default.Add, null)
-                        Spacer(Modifier.size(8.dp))
-                        Text("Começar treino vazio")
-                    }
+                    GradientButton("Começar treino vazio", { vm.startEmptyWorkout(openWorkout) }, Modifier.fillMaxWidth(), Icons.Default.Add)
                 }
             }
             item { com.hiago.forja.ui.calendar.GoalCard(vm, openCalendar) }
@@ -103,20 +134,31 @@ fun WorkoutHomeScreen(vm: MainViewModel, openWorkout: (Long) -> Unit, openRoutin
                 )
             }
             items(routines, key = { it.id }) { r ->
-                Card(
-                    Modifier.fillMaxWidth().clickable { openRoutine(r.id) },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .border(BordaCard, RoundedCornerShape(18.dp))
+                        .clickable { openRoutine(r.id) }
+                        .height(IntrinsicSize.Min),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(r.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            if (r.notes.isNotBlank()) Text(r.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-                        }
-                        FilledTonalButton(onClick = { vm.startFromRoutine(r, openWorkout) }, enabled = active == null) {
-                            Icon(Icons.Default.PlayArrow, null)
-                            Spacer(Modifier.size(4.dp))
-                            Text("Iniciar")
-                        }
+                    Box(Modifier.width(4.dp).fillMaxHeight().background(GradienteForja))
+                    Column(Modifier.weight(1f).padding(start = 14.dp, top = 14.dp, bottom = 14.dp)) {
+                        Text(r.name, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp), maxLines = 1)
+                        if (r.notes.isNotBlank()) Text(r.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                    }
+                    val enabled = active == null
+                    Box(
+                        Modifier.padding(12.dp).size(48.dp).clip(CircleShape)
+                            .background(if (enabled) GradienteForja else SolidColor(MaterialTheme.colorScheme.surfaceVariant))
+                            .clickable(enabled = enabled) { vm.startFromRoutine(r, openWorkout) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.PlayArrow, "Iniciar ${r.name}",
+                            tint = if (enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }

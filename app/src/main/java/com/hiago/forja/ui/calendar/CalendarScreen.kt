@@ -153,7 +153,7 @@ fun CalendarScreen(vm: MainViewModel, onBack: () -> Unit, openWorkout: (Long) ->
             items(dayList, key = { it.workout.id }) { s ->
                 Card(
                     Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable { openWorkout(s.workout.id) },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard,
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Text(s.workout.title, fontWeight = FontWeight.SemiBold)

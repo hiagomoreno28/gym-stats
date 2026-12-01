@@ -94,7 +94,7 @@ fun HistoryScreen(vm: MainViewModel, openWorkout: (Long) -> Unit, openImport: ()
                 item(key = s.workout.id) {
                     Card(
                         Modifier.fillMaxWidth().clickable { openWorkout(s.workout.id) },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard,
                     ) {
                         Column(Modifier.padding(16.dp)) {
                             Text(s.workout.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

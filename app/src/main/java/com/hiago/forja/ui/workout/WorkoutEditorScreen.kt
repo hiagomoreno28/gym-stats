@@ -321,7 +321,7 @@ private fun ExerciseBlock(
     val prevWarm = previous.filter { it.isWarmup }
     val prevWork = previous.filter { !it.isWarmup }
 
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard) {
         Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.padding(end = 10.dp).clickable { demoOpen = true }) {

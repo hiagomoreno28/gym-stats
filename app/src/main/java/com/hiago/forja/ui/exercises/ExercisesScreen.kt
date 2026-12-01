@@ -156,7 +156,7 @@ fun ExerciseDetailScreen(vm: MainViewModel, exerciseId: Long, onBack: () -> Unit
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp)) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard) {
                     ExerciseDemo(e.name, e.muscleGroup, Modifier.fillMaxWidth().height(300.dp))
                     Text(
                         "Arraste para os lados para girar",
@@ -189,7 +189,7 @@ fun ExerciseDetailScreen(vm: MainViewModel, exerciseId: Long, onBack: () -> Unit
             items(sessions.reversed(), key = { it.first().workoutId }) { s ->
                 Card(
                     Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable { openWorkout(s.first().workoutId) },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard,
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         Text(fmtDate(s.first().startTime), fontWeight = FontWeight.SemiBold)

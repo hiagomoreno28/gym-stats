@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiago.forja.MainViewModel
@@ -69,15 +70,19 @@ fun GoalCard(vm: MainViewModel, openCalendar: () -> Unit) {
     val context = LocalContext.current
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Meta da semana", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        "${st.done} de ${st.target} treinos" + if (st.done >= st.target) " ✅" else "",
-                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                    )
+                    Text("META DA SEMANA", style = com.hiago.forja.ui.theme.Rotulo, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("${st.done}", style = com.hiago.forja.ui.theme.NumeroGrande.copy(fontSize = 44.sp, lineHeight = 46.sp), color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            "/${st.target}  treinos" + if (st.done >= st.target) "  ✅" else "",
+                            style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 2.dp, bottom = 5.dp),
+                        )
+                    }
                 }
                 IconButton(onClick = { vm.updateGoals(settings.copy(target = settings.target - 1)) }, enabled = settings.target > 1) {
                     Icon(Icons.Default.Remove, "Diminuir meta")
@@ -88,11 +93,10 @@ fun GoalCard(vm: MainViewModel, openCalendar: () -> Unit) {
                 }
             }
             Spacer(Modifier.size(8.dp))
-            LinearProgressIndicator(
-                progress = { (st.done.toFloat() / st.target).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(8.dp),
-                drawStopIndicator = {},
-            )
+            Box(Modifier.fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)) {
+                val frac = (st.done.toFloat() / st.target).coerceIn(0f, 1f)
+                if (frac > 0f) Box(Modifier.fillMaxWidth(frac).height(8.dp).background(com.hiago.forja.ui.theme.GradienteForja, CircleShape))
+            }
             Spacer(Modifier.size(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 (0..6).forEach { i ->
@@ -104,7 +108,11 @@ fun GoalCard(vm: MainViewModel, openCalendar: () -> Unit) {
                         Spacer(Modifier.size(4.dp))
                         Box(
                             Modifier.size(32.dp)
-                                .background(if (trained) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                                .background(
+                                    if (trained) com.hiago.forja.ui.theme.GradienteForja
+                                    else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surfaceVariant),
+                                    CircleShape,
+                                )
                                 .then(if (isToday) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier),
                             contentAlignment = Alignment.Center,
                         ) {

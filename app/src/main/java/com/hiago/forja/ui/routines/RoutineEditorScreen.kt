@@ -89,7 +89,7 @@ fun RoutineEditorScreen(vm: MainViewModel, routineId: Long, onBack: () -> Unit) 
             }
             itemsIndexed(items, key = { _, it -> it.item.id }) { index, it ->
                 val item = it.item
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard) {
                     Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(it.exerciseName, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)

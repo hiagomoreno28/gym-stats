@@ -205,7 +205,7 @@ private fun summary(l: BodyLog): String = listOfNotNull(
 
 @Composable
 private fun ChangeTile(label: String, data: Pair<Double, Double?>?, unit: String, lowerIsGood: Boolean?, modifier: Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard) {
         Column(Modifier.padding(12.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(data?.let { "${fmt1(it.first)} $unit" } ?: "–", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -323,7 +323,7 @@ fun BodySummaryCard(vm: MainViewModel, open: () -> Unit) {
     val w = latestAndChange(logs, Metric.WEIGHT)
     Card(
         Modifier.fillMaxWidth().clickable(onClick = open),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard,
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.MonitorWeight, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)

@@ -300,7 +300,7 @@ private fun LegendDot(color: Color, label: String) {
 /** Card com valor do período e diferença em relação ao período anterior. */
 @Composable
 private fun DeltaTile(label: String, value: String, delta: Double, fmt: (Double) -> String, modifier: Modifier = Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard) {
         Column(Modifier.padding(14.dp)) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)

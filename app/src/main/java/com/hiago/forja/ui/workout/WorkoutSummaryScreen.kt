@@ -140,7 +140,7 @@ fun WorkoutSummaryScreen(vm: MainViewModel, workoutId: Long, onClose: () -> Unit
             items(r.exercises, key = { it.exerciseId.toString() + it.name }) { e ->
                 Card(
                     Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable { openExercise(e.exerciseId) },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard,
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -253,7 +253,7 @@ private fun ShareDialog(r: MainViewModel.WorkoutReport, onDismiss: () -> Unit) {
 
 @Composable
 private fun Compare(label: String, value: String, delta: Double?, fmt: (Double) -> String, modifier: Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard) {
         Column(Modifier.padding(12.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

@@ -48,6 +48,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
+import com.hiago.forja.ui.theme.GradienteForja
+import com.hiago.forja.ui.theme.NumeroGrande
+import com.hiago.forja.ui.theme.Rotulo
 import com.hiago.forja.data.Exercise
 import com.hiago.forja.data.Seed
 
@@ -75,16 +80,17 @@ fun NumberField(
         },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(
+        textStyle = MaterialTheme.typography.titleLarge.copy(
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 19.sp,
+            lineHeight = 22.sp,
         ),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         modifier = modifier
             .background(
-                if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                RoundedCornerShape(8.dp),
+                if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                RoundedCornerShape(10.dp),
             )
             .padding(vertical = 8.dp, horizontal = 4.dp),
         decorationBox = { inner ->
@@ -100,24 +106,55 @@ fun NumberField(
 fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard,
     ) {
-        Column(Modifier.padding(12.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.size(4.dp))
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Text(label.uppercase(), style = Rotulo, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Spacer(Modifier.size(2.dp))
+            Text(value, style = NumeroGrande.copy(fontSize = 28.sp, lineHeight = 30.sp), maxLines = 1)
         }
     }
 }
 
+/** Título de seção: caixa alta, espaçado, com um traço laranja. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        modifier = modifier.padding(top = 16.dp, bottom = 8.dp),
-    )
+    Row(modifier.padding(top = 20.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(width = 4.dp, height = 16.dp).background(GradienteForja, RoundedCornerShape(2.dp)))
+        Spacer(Modifier.size(8.dp))
+        Text(
+            text.uppercase(),
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, lineHeight = 22.sp, letterSpacing = 1.2.sp),
+        )
+    }
+}
+
+/** Botão principal com gradiente laranja. */
+@Composable
+fun GradientButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    enabled: Boolean = true,
+) {
+    Row(
+        modifier
+            .heightIn(min = 54.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (enabled) GradienteForja else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surfaceVariant))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        val color = if (enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+        if (icon != null) {
+            Icon(icon, null, tint = color)
+            Spacer(Modifier.size(8.dp))
+        }
+        Text(text.uppercase(), style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, letterSpacing = 1.5.sp), color = color)
+    }
 }
 
 @Composable
