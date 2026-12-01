@@ -44,7 +44,7 @@ import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WorkoutHomeScreen(vm: MainViewModel, openWorkout: (Long) -> Unit, openRoutine: (Long) -> Unit) {
+fun WorkoutHomeScreen(vm: MainViewModel, openWorkout: (Long) -> Unit, openRoutine: (Long) -> Unit, openCalendar: () -> Unit = {}) {
     val active by vm.activeWorkout.collectAsStateWithLifecycle()
     val routines by vm.routines.collectAsStateWithLifecycle()
 
@@ -84,6 +84,7 @@ fun WorkoutHomeScreen(vm: MainViewModel, openWorkout: (Long) -> Unit, openRoutin
                     }
                 }
             }
+            item { com.hiago.forja.ui.calendar.GoalCard(vm, openCalendar) }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SectionTitle("Rotinas", Modifier.weight(1f))

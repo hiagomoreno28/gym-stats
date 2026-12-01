@@ -37,6 +37,7 @@ import com.hiago.forja.ui.routines.RoutineEditorScreen
 import com.hiago.forja.ui.stats.StatsScreen
 import com.hiago.forja.ui.workout.WorkoutEditorScreen
 import com.hiago.forja.ui.workout.WorkoutHomeScreen
+import com.hiago.forja.ui.calendar.CalendarScreen
 import com.hiago.forja.ui.workout.WorkoutSummaryScreen
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -81,10 +82,19 @@ fun ForjaNav() {
         Box(Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner)) {
             NavHost(nav, startDestination = "home") {
                 composable("home") {
-                    WorkoutHomeScreen(vm, openWorkout = { nav.navigate(Routes.workout(it)) }, openRoutine = { nav.navigate(Routes.routine(it)) })
+                    WorkoutHomeScreen(
+                        vm, openWorkout = { nav.navigate(Routes.workout(it)) }, openRoutine = { nav.navigate(Routes.routine(it)) },
+                        openCalendar = { nav.navigate("calendar") },
+                    )
                 }
                 composable("history") {
-                    HistoryScreen(vm, openWorkout = { nav.navigate(Routes.workout(it)) }, openImport = { nav.navigate(Routes.IMPORT) })
+                    HistoryScreen(
+                        vm, openWorkout = { nav.navigate(Routes.workout(it)) }, openImport = { nav.navigate(Routes.IMPORT) },
+                        openCalendar = { nav.navigate("calendar") },
+                    )
+                }
+                composable("calendar") {
+                    CalendarScreen(vm, onBack = { nav.popBackStack() }, openWorkout = { nav.navigate(Routes.workout(it)) })
                 }
                 composable("exercises") {
                     ExercisesScreen(vm, openExercise = { nav.navigate(Routes.exercise(it)) })

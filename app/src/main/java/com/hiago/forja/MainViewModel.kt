@@ -42,6 +42,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val routines = dao.routines().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val activeWorkout = dao.activeWorkout().stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val summaries = dao.workoutSummaries().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val workoutDays = dao.finishedStartTimes().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val goalSettings = com.hiago.forja.goals.Goals.settings
+    fun updateGoals(s: com.hiago.forja.goals.Goals.Settings) = com.hiago.forja.goals.Goals.update(getApplication(), s)
     val setPoints = dao.allSetPoints().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // ---------------- Timer de descanso ----------------

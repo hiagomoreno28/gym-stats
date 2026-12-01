@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Button
@@ -55,13 +56,16 @@ private val monthFmt = DateTimeFormatter.ofPattern("MMMM 'de' yyyy", PtBr)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HistoryScreen(vm: MainViewModel, openWorkout: (Long) -> Unit, openImport: () -> Unit) {
+fun HistoryScreen(vm: MainViewModel, openWorkout: (Long) -> Unit, openImport: () -> Unit, openCalendar: () -> Unit = {}) {
     val list by vm.summaries.collectAsStateWithLifecycle()
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Histórico", fontWeight = FontWeight.Bold) },
-                actions = { IconButton(onClick = openImport) { Icon(Icons.Default.ImportExport, "Importar / exportar") } },
+                actions = {
+                    IconButton(onClick = openCalendar) { Icon(Icons.Default.CalendarMonth, "Calendário") }
+                    IconButton(onClick = openImport) { Icon(Icons.Default.ImportExport, "Importar / exportar") }
+                },
             )
         },
     ) { pad ->

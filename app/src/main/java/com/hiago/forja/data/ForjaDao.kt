@@ -206,6 +206,12 @@ interface ForjaDao {
     )
     suspend fun previousSimilar(before: Long, excludeId: Long, routineId: Long?, title: String): Workout?
 
+    @Query("SELECT startTime FROM workouts WHERE endTime IS NOT NULL ORDER BY startTime")
+    fun finishedStartTimes(): Flow<List<Long>>
+
+    @Query("SELECT startTime FROM workouts WHERE endTime IS NOT NULL ORDER BY startTime")
+    suspend fun finishedStartTimesOnce(): List<Long>
+
     // ---------- Estatísticas ----------
     @Query(
         "SELECT s.workoutId, w.startTime, w.endTime, s.exerciseId, e.name AS exerciseName, e.muscleGroup, " +
