@@ -19,6 +19,29 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import android.widget.Toast
+import com.hiago.forja.share.ShareCard
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -52,12 +75,17 @@ private val Gold = Color(0xFFFFC23D)
 @Composable
 fun WorkoutSummaryScreen(vm: MainViewModel, workoutId: Long, onClose: () -> Unit, openExercise: (Long) -> Unit) {
     val report by produceState<MainViewModel.WorkoutReport?>(null, workoutId) { value = vm.buildReport(workoutId) }
+    var sharing by remember { mutableStateOf(false) }
+    report?.let { if (sharing) ShareDialog(it) { sharing = false } }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Fechar") } },
                 title = { Text("Resumo do treino") },
+                actions = {
+                    if (report != null) IconButton(onClick = { sharing = true }) { Icon(Icons.Default.Share, "Compartilhar") }
+                },
             )
         },
     ) { pad ->
@@ -147,7 +175,77 @@ fun WorkoutSummaryScreen(vm: MainViewModel, workoutId: Long, onClose: () -> Unit
             }
             item {
                 Spacer(Modifier.size(8.dp))
-                Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Concluir") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { sharing = true }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Share, null, Modifier.size(18.dp))
+                        Spacer(Modifier.size(8.dp))
+                        Text("Compartilhar")
+                    }
+                    Button(onClick = onClose, modifier = Modifier.weight(1f)) { Text("Concluir") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShareDialog(r: MainViewModel.WorkoutReport, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    var format by remember { mutableStateOf(ShareCard.Format.FEED) }
+    val bmp by produceState<android.graphics.Bitmap?>(null, format) {
+        value = withContext(Dispatchers.Default) { ShareCard.render(r, format) }
+    }
+    val scope = rememberCoroutineScope()
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Card(Modifier.fillMaxWidth(0.92f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Compartilhar treino", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.size(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ShareCard.Format.entries.forEach { f ->
+                        FilterChip(selected = format == f, onClick = { format = f }, label = { Text(f.label) })
+                    }
+                }
+                Spacer(Modifier.size(12.dp))
+                Box(
+                    Modifier.fillMaxWidth().heightIn(max = 460.dp).aspectRatio(format.w / format.h.toFloat(), matchHeightConstraintsFirst = true),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val b = bmp
+                    if (b == null) CircularProgressIndicator()
+                    else Image(b.asImageBitmap(), "Prévia", Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
+                }
+                Spacer(Modifier.size(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (ShareCard.canSave) OutlinedButton(
+                        enabled = bmp != null,
+                        onClick = {
+                            val b = bmp ?: return@OutlinedButton
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) { ShareCard.saveToGallery(ctx, b, r) }
+                                Toast.makeText(ctx, if (ok) "Salvo em Imagens/Forja" else "Não consegui salvar", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                    ) {
+                        Icon(Icons.Default.Download, null, Modifier.size(18.dp))
+                        Spacer(Modifier.size(6.dp))
+                        Text("Salvar")
+                    }
+                    Button(
+                        enabled = bmp != null,
+                        onClick = {
+                            val b = bmp ?: return@Button
+                            scope.launch {
+                                runCatching { ctx.startActivity(withContext(Dispatchers.IO) { ShareCard.shareIntent(ctx, b, r) }) }
+                                    .onFailure { Toast.makeText(ctx, "Não consegui compartilhar", Toast.LENGTH_SHORT).show() }
+                            }
+                        },
+                    ) {
+                        Icon(Icons.Default.Share, null, Modifier.size(18.dp))
+                        Spacer(Modifier.size(6.dp))
+                        Text("Compartilhar")
+                    }
+                }
             }
         }
     }

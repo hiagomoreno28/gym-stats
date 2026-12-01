@@ -180,7 +180,7 @@ fun WorkoutEditorScreen(
                         DropdownMenuItem(text = { Text("Anotações") }, onClick = { menu = false; editingNotes = true })
                         DropdownMenuItem(text = { Text("Salvar como rotina") }, onClick = { menu = false; vm.saveWorkoutAsRoutine(w, openRoutine) })
                         if (!active) DropdownMenuItem(
-                            text = { Text("Ver resumo") },
+                            text = { Text("Ver resumo e compartilhar") },
                             onClick = { menu = false; openSummary(w.id) },
                         )
                         if (!active) DropdownMenuItem(
