@@ -89,6 +89,21 @@ object SetType {
     const val DROP = "drop"
 }
 
+/** Medição corporal. Todos os campos são opcionais, menos a data. Medidas em cm. */
+@Entity(tableName = "body_logs", indices = [Index("date")])
+data class BodyLog(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val date: Long,
+    val weightKg: Double? = null,
+    val bodyFat: Double? = null,
+    val waist: Double? = null,
+    val chest: Double? = null,
+    val arm: Double? = null,
+    val thigh: Double? = null,
+    val hip: Double? = null,
+    @ColumnInfo(defaultValue = "''") val notes: String = "",
+)
+
 // ---- Resultados de consultas ----
 
 data class SetWithExercise(

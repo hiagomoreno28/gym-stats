@@ -100,7 +100,10 @@ fun ForjaNav() {
                     ExercisesScreen(vm, openExercise = { nav.navigate(Routes.exercise(it)) })
                 }
                 composable("stats") {
-                    StatsScreen(vm, openExercise = { nav.navigate(Routes.exercise(it)) })
+                    StatsScreen(vm, openExercise = { nav.navigate(Routes.exercise(it)) }, openBody = { nav.navigate("body") })
+                }
+                composable("body") {
+                    com.hiago.forja.ui.body.BodyScreen(vm, onBack = { nav.popBackStack() })
                 }
                 composable("workout/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
                     WorkoutEditorScreen(

@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Exercise::class, Routine::class, RoutineExercise::class, Workout::class, WorkoutSet::class],
-    version = 2,
+    entities = [Exercise::class, Routine::class, RoutineExercise::class, Workout::class, WorkoutSet::class, BodyLog::class],
+    version = 3,
     exportSchema = true,
 )
 abstract class ForjaDatabase : RoomDatabase() {
@@ -30,9 +30,21 @@ abstract class ForjaDatabase : RoomDatabase() {
             }
         }
 
+        /** v3: medições corporais. */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `body_logs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`date` INTEGER NOT NULL, `weightKg` REAL, `bodyFat` REAL, `waist` REAL, `chest` REAL, " +
+                        "`arm` REAL, `thigh` REAL, `hip` REAL, `notes` TEXT NOT NULL DEFAULT '')"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_body_logs_date` ON `body_logs` (`date`)")
+            }
+        }
+
         fun create(context: Context): ForjaDatabase =
             Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

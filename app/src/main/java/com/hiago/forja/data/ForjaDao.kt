@@ -212,6 +212,19 @@ interface ForjaDao {
     @Query("SELECT startTime FROM workouts WHERE endTime IS NOT NULL ORDER BY startTime")
     suspend fun finishedStartTimesOnce(): List<Long>
 
+    // ---------- Corpo ----------
+    @Query("SELECT * FROM body_logs ORDER BY date")
+    fun bodyLogs(): Flow<List<BodyLog>>
+
+    @Insert
+    suspend fun insertBodyLog(b: BodyLog): Long
+
+    @Update
+    suspend fun updateBodyLog(b: BodyLog)
+
+    @Query("DELETE FROM body_logs WHERE id = :id")
+    suspend fun deleteBodyLog(id: Long)
+
     // ---------- Estatísticas ----------
     @Query(
         "SELECT s.workoutId, w.startTime, w.endTime, s.exerciseId, e.name AS exerciseName, e.muscleGroup, " +

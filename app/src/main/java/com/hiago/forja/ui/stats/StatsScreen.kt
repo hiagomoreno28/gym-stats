@@ -108,7 +108,7 @@ private fun totals(points: List<SetPoint>): Totals {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatsScreen(vm: MainViewModel, openExercise: (Long) -> Unit) {
+fun StatsScreen(vm: MainViewModel, openExercise: (Long) -> Unit, openBody: () -> Unit = {}) {
     val points by vm.setPoints.collectAsStateWithLifecycle()
     var weeks by rememberSaveable { mutableIntStateOf(12) }
     var periodIdx by rememberSaveable { mutableIntStateOf(1) }
@@ -153,6 +153,10 @@ fun StatsScreen(vm: MainViewModel, openExercise: (Long) -> Unit) {
 
     Scaffold(topBar = { TopAppBar(title = { Text("Estatísticas", fontWeight = FontWeight.Bold) }) }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp)) {
+            item {
+                com.hiago.forja.ui.body.BodySummaryCard(vm, openBody)
+                Spacer(Modifier.size(12.dp))
+            }
             if (points.isEmpty()) {
                 item {
                     Text(
