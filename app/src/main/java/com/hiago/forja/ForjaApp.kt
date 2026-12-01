@@ -47,6 +47,7 @@ class ForjaApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.hiago.forja.timer.RestTimer.init(this)
         appScope.launch {
             val dao = db.dao()
             if (dao.exerciseCount() == 0) dao.insertExercises(Seed.exercises)

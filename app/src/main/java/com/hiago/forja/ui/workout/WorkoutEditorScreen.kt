@@ -1,5 +1,13 @@
 package com.hiago.forja.ui.workout
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import com.hiago.forja.timer.RestTimer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -101,6 +109,17 @@ fun WorkoutEditorScreen(
 
     val w = workout ?: return
     val active = w.endTime == null
+
+    // pede permissão de notificação (Android 13+) para o timer aparecer na tela bloqueada
+    val context = LocalContext.current
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) RestTimer.refresh(context)
+    }
+    LaunchedEffect(active) {
+        if (active && Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     if (active) LaunchedEffect(w.id) { while (true) { now = System.currentTimeMillis(); delay(1000) } }

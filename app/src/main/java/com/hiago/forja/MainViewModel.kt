@@ -2,9 +2,6 @@ package com.hiago.forja
 
 import android.app.Application
 import android.net.Uri
-import android.os.SystemClock
-import android.os.VibrationEffect
-import android.os.Vibrator
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
@@ -22,6 +19,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.collectLatest
+import com.hiago.forja.timer.RestTimer
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -40,45 +39,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val setPoints = dao.allSetPoints().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // ---------------- Timer de descanso ----------------
+    // O timer de verdade fica em RestTimer (alarme do sistema + notificação); aqui só mostramos.
+    private val ctx get() = getApplication<Application>()
     private val _restRemaining = MutableStateFlow<Int?>(null)
     val restRemaining: StateFlow<Int?> = _restRemaining.asStateFlow()
-    private val _restDefault = MutableStateFlow(90)
-    val restDefault: StateFlow<Int> = _restDefault.asStateFlow()
-    private var restEnd = 0L
-    private var restJob: Job? = null
+    val restDefault: StateFlow<Int> = RestTimer.defaultSeconds
 
-    fun startRest(seconds: Int = _restDefault.value) {
-        restJob?.cancel()
-        restEnd = SystemClock.elapsedRealtime() + seconds * 1000L
-        restJob = viewModelScope.launch {
-            while (true) {
-                val left = ((restEnd - SystemClock.elapsedRealtime()) + 999) / 1000
-                if (left <= 0) {
-                    _restRemaining.value = null
-                    vibrate()
-                    break
+    init {
+        viewModelScope.launch {
+            RestTimer.endAt.collectLatest { end ->
+                if (end == null) { _restRemaining.value = null; return@collectLatest }
+                while (true) {
+                    val left = ((end - System.currentTimeMillis()) + 999) / 1000
+                    if (left <= 0) {
+                        _restRemaining.value = null
+                        RestTimer.expireIfDue(ctx)
+                        break
+                    }
+                    _restRemaining.value = left.toInt()
+                    delay(250)
                 }
-                _restRemaining.value = left.toInt()
-                delay(200)
             }
+        }
+        // mantém a notificação do treino em dia com o treino ativo
+        viewModelScope.launch {
+            dao.activeWorkout().collect { w -> RestTimer.setWorkout(ctx, w?.title, w?.startTime ?: 0L) }
         }
     }
 
-    fun adjustRest(deltaSeconds: Int) {
-        _restDefault.value = (_restDefault.value + deltaSeconds).coerceIn(15, 600)
-        if (_restRemaining.value != null) restEnd += deltaSeconds * 1000L
-    }
-
-    fun skipRest() {
-        restJob?.cancel()
-        _restRemaining.value = null
-    }
-
-    @Suppress("DEPRECATION")
-    private fun vibrate() {
-        val v = getApplication<Application>().getSystemService(Vibrator::class.java) ?: return
-        v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 300, 150, 300), -1))
-    }
+    fun startRest(seconds: Int = RestTimer.defaultSeconds.value) = RestTimer.start(ctx, seconds)
+    fun adjustRest(deltaSeconds: Int) = RestTimer.adjust(ctx, deltaSeconds)
+    fun skipRest() = RestTimer.skip(ctx)
 
     // ---------------- Treinos ----------------
     fun startEmptyWorkout(onStarted: (Long) -> Unit) = viewModelScope.launch {
@@ -192,7 +183,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Regex("\\d+").find(set.targetReps)?.value?.toIntOrNull()?.let { dao.setReps(set.id, it) }
         }
         dao.setDone(set.id, nowDone)
-        val seconds = restSeconds ?: _restDefault.value
+        val seconds = restSeconds ?: RestTimer.defaultSeconds.value
         if (nowDone && workoutActive && seconds > 0) startRest(seconds)
     }
 
