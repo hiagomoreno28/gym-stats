@@ -91,6 +91,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         onStarted(id)
     }
 
+    /** Botão do widget: continua o treino aberto ou começa um novo. Nunca abre dois treinos ao mesmo tempo. */
+    fun handleWidget(action: String, id: Long, open: (Long) -> Unit) = viewModelScope.launch {
+        val active = dao.activeWorkoutOnce()
+        if (active != null) { open(active.id); return@launch }
+        when (action) {
+            com.hiago.forja.widget.ForjaWidget.ACTION_ROUTINE -> {
+                val r = dao.routineOnce(id)
+                if (r != null) startFromRoutine(r, open) else startEmptyWorkout(open)
+            }
+            com.hiago.forja.widget.ForjaWidget.ACTION_EMPTY -> startEmptyWorkout(open)
+            else -> {} // treino já terminou: fica na tela inicial
+        }
+    }
+
     fun startFromRoutine(routine: Routine, onStarted: (Long) -> Unit) = viewModelScope.launch {
         val id = db.withTransaction {
             val wid = dao.insertWorkout(Workout(title = routine.name, startTime = System.currentTimeMillis(), routineId = routine.id))

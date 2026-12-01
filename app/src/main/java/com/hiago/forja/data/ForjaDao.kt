@@ -91,6 +91,18 @@ interface ForjaDao {
     @Query("SELECT * FROM workouts WHERE endTime IS NULL ORDER BY startTime DESC LIMIT 1")
     fun activeWorkout(): Flow<Workout?>
 
+    @Query("SELECT * FROM workouts WHERE endTime IS NULL ORDER BY startTime DESC LIMIT 1")
+    suspend fun activeWorkoutOnce(): Workout?
+
+    @Query("SELECT * FROM workouts WHERE endTime IS NOT NULL ORDER BY startTime DESC LIMIT 1")
+    suspend fun lastFinishedWorkoutOnce(): Workout?
+
+    @Query("SELECT * FROM workouts WHERE endTime IS NOT NULL AND routineId IS NOT NULL ORDER BY startTime DESC LIMIT 1")
+    suspend fun lastRoutineWorkoutOnce(): Workout?
+
+    @Query("SELECT * FROM routines WHERE id = :id")
+    suspend fun routineOnce(id: Long): Routine?
+
     @Query("SELECT * FROM workouts WHERE id = :id")
     fun workout(id: Long): Flow<Workout?>
 

@@ -17,6 +17,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -63,6 +65,16 @@ fun ForjaNav() {
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination?.route
     val showBar = tabs.any { it.route == current }
+
+    // atalho do widget da tela inicial
+    val widget by com.hiago.forja.MainActivity.pendingWidget.collectAsState()
+    LaunchedEffect(widget) {
+        val w = widget ?: return@LaunchedEffect
+        com.hiago.forja.MainActivity.pendingWidget.value = null
+        vm.handleWidget(w.action, w.id) { id ->
+            nav.navigate(Routes.workout(id)) { popUpTo("home"); launchSingleTop = true }
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),

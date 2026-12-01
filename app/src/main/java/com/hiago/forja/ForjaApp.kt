@@ -10,6 +10,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 class ForjaApp : Application() {
     /** Conserta acentos embaralhados de importações antigas do Hevy (ex.: "P锚ndulo" -> "Pêndulo"). */
@@ -49,6 +51,15 @@ class ForjaApp : Application() {
         super.onCreate()
         com.hiago.forja.timer.RestTimer.init(this)
         com.hiago.forja.goals.Goals.init(this)
+        // mantém o widget da tela inicial em dia com o banco
+        appScope.launch {
+            val dao = db.dao()
+            combine(
+                dao.activeWorkout(), dao.finishedStartTimes(), dao.routines(), com.hiago.forja.goals.Goals.settings,
+            ) { a, b, c, d -> listOf(a?.id, a?.title, b.size, b.lastOrNull(), c, d) }
+                .distinctUntilChanged()
+                .collect { runCatching { com.hiago.forja.widget.ForjaWidget.refresh(this@ForjaApp) } }
+        }
         appScope.launch {
             val dao = db.dao()
             if (dao.exerciseCount() == 0) dao.insertExercises(Seed.exercises)
