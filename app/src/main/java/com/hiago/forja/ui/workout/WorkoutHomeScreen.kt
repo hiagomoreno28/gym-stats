@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -62,7 +63,7 @@ import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WorkoutHomeScreen(vm: MainViewModel, openWorkout: (Long) -> Unit, openRoutine: (Long) -> Unit, openCalendar: () -> Unit = {}) {
+fun WorkoutHomeScreen(vm: MainViewModel, openWorkout: (Long) -> Unit, openRoutine: (Long) -> Unit, openCalendar: () -> Unit = {}, openGenerator: () -> Unit = {}) {
     val active by vm.activeWorkout.collectAsStateWithLifecycle()
     val routines by vm.routines.collectAsStateWithLifecycle()
 
@@ -119,14 +120,20 @@ fun WorkoutHomeScreen(vm: MainViewModel, openWorkout: (Long) -> Unit, openRoutin
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SectionTitle("Rotinas", Modifier.weight(1f))
+                    TextButton(onClick = openGenerator) {
+                        Icon(Icons.Default.AutoAwesome, null)
+                        Spacer(Modifier.size(4.dp))
+                        Text("Gerar")
+                    }
                     TextButton(onClick = { vm.createRoutine(openRoutine) }) {
                         Icon(Icons.Default.Add, null)
                         Spacer(Modifier.size(4.dp))
-                        Text("Nova rotina")
+                        Text("Nova")
                     }
                 }
             }
             if (routines.isEmpty()) item {
+                GradientButton("Gerar minhas rotinas", openGenerator, Modifier.fillMaxWidth().padding(bottom = 8.dp), Icons.Default.AutoAwesome)
                 Text(
                     "Crie rotinas (ex.: Treino A, Peito e Tríceps) para começar um treino já com os exercícios prontos. " +
                         "Você também pode salvar qualquer treino do histórico como rotina.",

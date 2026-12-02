@@ -140,3 +140,6 @@ data class SetPoint(
     val reps: Int,
     val isWarmup: Boolean,
 )
+
+/** Quantas séries feitas cada exercício tem (para o gerador de rotinas preferir os seus). */
+data class ExerciseUsage(val id: Long, val n: Int)

@@ -377,6 +377,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------------- Rotinas ----------------
+    // ---------------- Gerador de rotinas ----------------
+    suspend fun generatorKnown(): List<com.hiago.forja.generator.RoutineGenerator.Known> {
+        val usage = dao.exerciseUsage().associate { it.id to it.n }
+        return dao.allExercisesOnce().map { com.hiago.forja.generator.RoutineGenerator.Known(it.id, it.name, usage[it.id] ?: 0) }
+    }
+
+    fun saveGenerated(days: List<com.hiago.forja.generator.RoutineGenerator.Day>, onDone: (Int) -> Unit) = viewModelScope.launch {
+        db.withTransaction {
+            days.forEach { d ->
+                val rid = dao.insertRoutine(Routine(name = d.name, notes = d.subtitle))
+                d.items.forEachIndexed { pos, item ->
+                    val c = item.choice
+                    val exId = c.existingId
+                        ?: dao.exerciseByName(c.name)?.id
+                        ?: dao.insertExercise(Exercise(name = c.name, muscleGroup = c.group, isCustom = true))
+                    dao.insertRoutineItem(
+                        RoutineExercise(
+                            routineId = rid, exerciseId = exId, position = pos,
+                            targetSets = item.sets, warmupSets = item.warmup, repRange = item.reps,
+                            warmupRange = if (item.warmup > 0) "8-10" else "",
+                        ),
+                    )
+                }
+            }
+        }
+        onDone(days.size)
+    }
+
     fun createRoutine(onCreated: (Long) -> Unit) = viewModelScope.launch {
         onCreated(dao.insertRoutine(Routine(name = "Nova rotina")))
     }

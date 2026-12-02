@@ -113,6 +113,7 @@ fun ForjaNav() {
                     WorkoutHomeScreen(
                         vm, openWorkout = { nav.navigate(Routes.workout(it)) }, openRoutine = { nav.navigate(Routes.routine(it)) },
                         openCalendar = { nav.navigate("calendar") },
+                        openGenerator = { nav.navigate("generator") },
                     )
                 }
                 composable("history") {
@@ -129,6 +130,9 @@ fun ForjaNav() {
                 }
                 composable("stats") {
                     StatsScreen(vm, openExercise = { nav.navigate(Routes.exercise(it)) }, openBody = { nav.navigate("body") })
+                }
+                composable("generator") {
+                    com.hiago.forja.ui.generator.GeneratorScreen(vm, onBack = { nav.popBackStack() }, onSaved = { nav.popBackStack() })
                 }
                 composable("body") {
                     com.hiago.forja.ui.body.BodyScreen(vm, onBack = { nav.popBackStack() })

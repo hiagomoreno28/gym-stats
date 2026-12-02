@@ -103,6 +103,9 @@ interface ForjaDao {
     @Query("SELECT * FROM routines WHERE id = :id")
     suspend fun routineOnce(id: Long): Routine?
 
+    @Query("SELECT exerciseId AS id, COUNT(*) AS n FROM workout_sets WHERE done = 1 GROUP BY exerciseId")
+    suspend fun exerciseUsage(): List<ExerciseUsage>
+
     @Query("SELECT * FROM workouts WHERE id = :id")
     fun workout(id: Long): Flow<Workout?>
 
