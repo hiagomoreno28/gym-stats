@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Sports
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.Icon
@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,7 +56,7 @@ private val tabs = listOf(
     Tab("home", "Treino", Icons.Default.FitnessCenter),
     Tab("history", "Histórico", Icons.Default.History),
     Tab("exercises", "Exercícios", Icons.AutoMirrored.Filled.List),
-    Tab("trainer", "Trainer", Icons.Default.AutoAwesome),
+    Tab("trainer", "Trainer", Icons.Default.Sports),
     Tab("stats", "Estatísticas", Icons.Default.BarChart),
 )
 
@@ -95,7 +96,13 @@ fun ForjaNav() {
                             selected = current == tab.route,
                             onClick = { nav.goTab(tab.route) },
                             icon = { Icon(tab.icon, null) },
-                            label = { Text(tab.label, fontWeight = if (current == tab.route) FontWeight.Bold else FontWeight.Medium) },
+                            label = {
+                                Text(
+                                    tab.label, maxLines = 1, softWrap = false,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, letterSpacing = 0.sp),
+                                    fontWeight = if (current == tab.route) FontWeight.SemiBold else FontWeight.Medium,
+                                )
+                            },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.onPrimary,
                                 indicatorColor = MaterialTheme.colorScheme.primary,
