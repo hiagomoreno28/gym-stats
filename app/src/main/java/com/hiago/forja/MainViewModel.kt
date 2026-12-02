@@ -105,7 +105,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun startFromRoutine(routine: Routine, onStarted: (Long) -> Unit) = viewModelScope.launch {
+    fun startFromRoutine(routine: Routine, onStarted: (Long) -> Unit, weights: Map<Long, Double> = emptyMap()) = viewModelScope.launch {
         val id = db.withTransaction {
             val wid = dao.insertWorkout(Workout(title = routine.name, startTime = System.currentTimeMillis(), routineId = routine.id))
             dao.routineItemsOnce(routine.id).forEachIndexed { order, item ->
@@ -127,7 +127,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val type = ref?.setType?.takeIf { it != SetType.WARMUP } ?: SetType.NORMAL
                     sets += WorkoutSet(
                         workoutId = wid, exerciseId = item.exerciseId, exerciseOrder = order, setIndex = sets.size,
-                        weightKg = ref?.weightKg ?: 0.0,
+                        weightKg = weights[item.exerciseId]?.takeIf { it > 0 && type == SetType.NORMAL } ?: ref?.weightKg ?: 0.0,
                         reps = if (item.repRange.isBlank()) ref?.reps ?: 0 else 0,
                         setType = type, targetReps = item.repRange,
                     )
@@ -383,10 +383,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return dao.allExercisesOnce().map { com.hiago.forja.generator.RoutineGenerator.Known(it.id, it.name, usage[it.id] ?: 0) }
     }
 
-    fun saveGenerated(days: List<com.hiago.forja.generator.RoutineGenerator.Day>, onDone: (Int) -> Unit) = viewModelScope.launch {
+    fun saveGenerated(
+        days: List<com.hiago.forja.generator.RoutineGenerator.Day>,
+        input: com.hiago.forja.generator.RoutineGenerator.Input,
+        onDone: (Int) -> Unit,
+    ) = viewModelScope.launch {
+        val ids = mutableListOf<Long>()
         db.withTransaction {
             days.forEach { d ->
                 val rid = dao.insertRoutine(Routine(name = d.name, notes = d.subtitle))
+                ids += rid
                 d.items.forEachIndexed { pos, item ->
                     val c = item.choice
                     val exId = c.existingId
@@ -402,8 +408,71 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        val split = com.hiago.forja.generator.RoutineGenerator.splitsFor(input.days).let { it[input.split.coerceIn(0, it.size - 1)] }
+        com.hiago.forja.trainer.TrainerStore.save(
+            getApplication(),
+            com.hiago.forja.trainer.TrainerStore.Plan(ids, split.label, input.goal.label, input.days, System.currentTimeMillis()),
+        )
         onDone(days.size)
     }
+
+    // ---------------- Trainer ----------------
+    val trainerPlan = com.hiago.forja.trainer.TrainerStore.plan
+
+    fun endPlan() = com.hiago.forja.trainer.TrainerStore.save(getApplication(), null)
+
+    data class PlanExercise(
+        val exerciseId: Long, val name: String, val group: String, val sets: Int, val range: String,
+        val suggestion: com.hiago.forja.trainer.Progression.Suggestion,
+    )
+
+    data class TrainerOverview(
+        val routines: List<Routine>,
+        val next: Routine?,
+        val doneThisWeek: Set<Long>,
+        val nextExercises: List<PlanExercise>,
+        /** grupo -> séries planejadas por semana */
+        val plannedSets: Map<String, Int>,
+        val workoutsDone: Int,
+    )
+
+    suspend fun trainerOverview(plan: com.hiago.forja.trainer.TrainerStore.Plan): TrainerOverview {
+        val all = dao.allRoutinesOnce().associateBy { it.id }
+        val routines = plan.routineIds.mapNotNull { all[it] }
+        val exercises = dao.allExercisesOnce().associateBy { it.id }
+        val workouts = dao.allWorkoutsOnce().filter { it.endTime != null && it.startTime >= plan.startedAt }
+        val planIds = routines.map { it.id }.toSet()
+        val inPlan = workouts.filter { it.routineId in planIds }
+        val last = inPlan.maxByOrNull { it.startTime }
+        val next = if (routines.isEmpty()) null else {
+            val i = routines.indexOfFirst { it.id == last?.routineId }
+            routines[(i + 1) % routines.size]
+        }
+        val weekStart = com.hiago.forja.weekStart(java.time.LocalDate.now())
+            .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val doneWeek = inPlan.filter { it.startTime >= weekStart }.mapNotNull { it.routineId }.toSet()
+        val planned = mutableMapOf<String, Int>()
+        routines.forEach { r ->
+            dao.routineItemsOnce(r.id).forEach { item ->
+                val g = exercises[item.exerciseId]?.muscleGroup ?: "Outros"
+                planned[g] = (planned[g] ?: 0) + item.targetSets
+            }
+        }
+        val nextEx = next?.let { r ->
+            dao.routineItemsOnce(r.id).mapNotNull { item ->
+                val e = exercises[item.exerciseId] ?: return@mapNotNull null
+                PlanExercise(
+                    e.id, e.name, e.muscleGroup, item.targetSets, item.repRange,
+                    com.hiago.forja.trainer.Progression.suggest(e.name, item.repRange, dao.lastSetsFor(e.id, -1)),
+                )
+            }
+        } ?: emptyList()
+        return TrainerOverview(routines, next, doneWeek, nextEx, planned, inPlan.size)
+    }
+
+    /** Começa a rotina já com as cargas sugeridas pelo Trainer. */
+    fun startWithSuggestions(routine: Routine, weights: Map<Long, Double>, onStarted: (Long) -> Unit) =
+        startFromRoutine(routine, onStarted, weights)
 
     fun createRoutine(onCreated: (Long) -> Unit) = viewModelScope.launch {
         onCreated(dao.insertRoutine(Routine(name = "Nova rotina")))

@@ -51,6 +51,7 @@ class ForjaApp : Application() {
         super.onCreate()
         com.hiago.forja.timer.RestTimer.init(this)
         com.hiago.forja.goals.Goals.init(this)
+        com.hiago.forja.trainer.TrainerStore.init(this)
         // mantém o widget da tela inicial em dia com o banco
         appScope.launch {
             val dao = db.dao()

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.Icon
@@ -54,6 +55,7 @@ private val tabs = listOf(
     Tab("home", "Treino", Icons.Default.FitnessCenter),
     Tab("history", "Histórico", Icons.Default.History),
     Tab("exercises", "Exercícios", Icons.AutoMirrored.Filled.List),
+    Tab("trainer", "Trainer", Icons.Default.AutoAwesome),
     Tab("stats", "Estatísticas", Icons.Default.BarChart),
 )
 
@@ -113,7 +115,6 @@ fun ForjaNav() {
                     WorkoutHomeScreen(
                         vm, openWorkout = { nav.navigate(Routes.workout(it)) }, openRoutine = { nav.navigate(Routes.routine(it)) },
                         openCalendar = { nav.navigate("calendar") },
-                        openGenerator = { nav.navigate("generator") },
                     )
                 }
                 composable("history") {
@@ -130,6 +131,13 @@ fun ForjaNav() {
                 }
                 composable("stats") {
                     StatsScreen(vm, openExercise = { nav.navigate(Routes.exercise(it)) }, openBody = { nav.navigate("body") })
+                }
+                composable("trainer") {
+                    com.hiago.forja.ui.trainer.TrainerScreen(
+                        vm, openGenerator = { nav.navigate("generator") },
+                        openWorkout = { nav.navigate(Routes.workout(it)) },
+                        openExercise = { nav.navigate(Routes.exercise(it)) },
+                    )
                 }
                 composable("generator") {
                     com.hiago.forja.ui.generator.GeneratorScreen(vm, onBack = { nav.popBackStack() }, onSaved = { nav.popBackStack() })

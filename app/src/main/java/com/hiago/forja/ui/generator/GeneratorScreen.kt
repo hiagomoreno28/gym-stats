@@ -92,8 +92,8 @@ fun GeneratorScreen(vm: MainViewModel, onBack: () -> Unit, onSaved: () -> Unit) 
                         if (plan.size == 1) "Salvar 1 rotina" else "Salvar ${plan.size} rotinas",
                         {
                             saving = true
-                            vm.saveGenerated(plan) { n ->
-                                Toast.makeText(ctx, "$n rotinas criadas na tela Treino", Toast.LENGTH_SHORT).show()
+                            vm.saveGenerated(plan, input) { n ->
+                                Toast.makeText(ctx, "Plano criado com $n rotinas", Toast.LENGTH_SHORT).show()
                                 onSaved()
                             }
                         },
