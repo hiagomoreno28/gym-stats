@@ -137,7 +137,20 @@ fun ForjaNav() {
                         vm, openGenerator = { nav.navigate("generator") },
                         openWorkout = { nav.navigate(Routes.workout(it)) },
                         openExercise = { nav.navigate(Routes.exercise(it)) },
+                        openRoutine = { nav.navigate(Routes.routine(it)) },
+                        openSettings = { nav.navigate("trainer/settings") },
+                        openScience = { nav.navigate("trainer/science") },
                     )
+                }
+                composable("trainer/settings") {
+                    com.hiago.forja.ui.trainer.ProgramSettingsScreen(
+                        vm, onBack = { nav.popBackStack() },
+                        openScience = { nav.navigate("trainer/science") },
+                        openNew = { nav.navigate("generator") },
+                    )
+                }
+                composable("trainer/science") {
+                    com.hiago.forja.ui.trainer.ScienceScreen(onBack = { nav.popBackStack() })
                 }
                 composable("generator") {
                     com.hiago.forja.ui.generator.GeneratorScreen(vm, onBack = { nav.popBackStack() }, onSaved = { nav.popBackStack() })

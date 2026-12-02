@@ -17,7 +17,32 @@ object RoutineGenerator {
 
     enum class Equip(val label: String) { GYM("Academia completa"), DUMBBELLS("Só halteres"), BODY("Peso do corpo") }
 
-    enum class Time(val label: String, val exercises: Int) { SHORT("45 min", 5), MEDIUM("1 hora", 6), LONG("1h15+", 7) }
+    enum class Time(val label: String, val exercises: Int) { XSHORT("30 min", 4), SHORT("45 min", 5), MEDIUM("1 hora", 6), LONG("1h15+", 7) }
+
+    enum class Level(val label: String, val hint: String) {
+        BEGINNER("Iniciante", "Menos exercícios e séries, foco em aprender o movimento"),
+        INTERMEDIATE("Intermediário", "Volume padrão para quem já treina há alguns meses"),
+        ADVANCED("Avançado", "Mais séries nos exercícios principais"),
+    }
+
+    enum class Rest(val label: String, val hint: String, val compound: Int, val isolation: Int) {
+        SHORT("Curto", "60s nos básicos, 45s nos isolados", 60, 45),
+        MEDIUM("Médio", "2 min nos básicos, 75s nos isolados", 120, 75),
+        LONG("Longo", "3 min nos básicos, 90s nos isolados", 180, 90),
+    }
+
+    enum class Variety(val label: String, val hint: String) {
+        CONSTANT("Constante", "Mesmos exercícios nos dias repetidos, bom para medir progresso"),
+        VARIED("Variada", "Exercícios diferentes nos dias repetidos do mesmo tipo"),
+    }
+
+    enum class Injury(val label: String, val avoid: List<String>) {
+        SHOULDER("Ombro", listOf("desenvolvimento (barra)", "overhead press", "military", "militar", "paralela", " dip", "remada alta", "upright", "flexao pike", "pike")),
+        KNEE("Joelho", listOf("agachamento livre", "back squat", "agachamento frontal", "afundo", "lunge", "bulgaro", "cadeira extensora", "leg extension", "pendulo", "hack")),
+        LOWER_BACK("Lombar", listOf("levantamento terra", "deadlift", "remada curvada", "bent over", "agachamento livre", "back squat", "stiff", "good morning", "desenvolvimento (barra)")),
+        ELBOW("Cotovelo", listOf("triceps testa", "skull", "frances", "overhead triceps", "paralela", " dip", "diamante")),
+        WRIST("Punho", listOf("flexao de braco", "push up", "rosca direta", "barbell curl", "agachamento frontal", "front squat")),
+    }
 
     enum class Focus(val label: String, val patterns: List<Pattern>) {
         NONE("Equilibrado", emptyList()),
@@ -163,6 +188,22 @@ object RoutineGenerator {
         else -> listOf(Split("PPL 2x", "Empurrar, puxar e pernas duas vezes", listOf(push, pull, legs, push, pull, legs)))
     }
 
+    /** Substitutos quando um movimento não pode ser usado. */
+    private val fallback = mapOf(
+        Pattern.SQUAT to listOf(Pattern.LEG_PRESS, Pattern.GLUTE),
+        Pattern.LUNGE to listOf(Pattern.LEG_PRESS, Pattern.GLUTE),
+        Pattern.LEG_PRESS to listOf(Pattern.GLUTE, Pattern.KNEE_FLEX),
+        Pattern.KNEE_EXT to listOf(Pattern.GLUTE, Pattern.LEG_PRESS),
+        Pattern.HINGE to listOf(Pattern.GLUTE, Pattern.KNEE_FLEX),
+        Pattern.KNEE_FLEX to listOf(Pattern.GLUTE),
+        Pattern.SHOULDER_PRESS to listOf(Pattern.LATERAL),
+        Pattern.CHEST_PRESS to listOf(Pattern.INCLINE_PRESS, Pattern.CHEST_FLY),
+        Pattern.INCLINE_PRESS to listOf(Pattern.CHEST_PRESS, Pattern.CHEST_FLY),
+        Pattern.TRICEPS to listOf(Pattern.CHEST_PRESS),
+        Pattern.ROW to listOf(Pattern.VERT_PULL),
+        Pattern.VERT_PULL to listOf(Pattern.ROW),
+    )
+
     // ---------------- resultado ----------------
     /** Exercício do usuário (só o que o gerador precisa). [uses] = quantas séries já fez. */
     class Known(val id: Long, val name: String, val uses: Int)
@@ -170,13 +211,40 @@ object RoutineGenerator {
     /** Escolha possível para uma vaga: um exercício existente ou um que será criado. */
     data class Choice(val name: String, val group: String, val existingId: Long?)
 
-    data class Item(val pattern: Pattern, val choices: List<Choice>, val index: Int, val sets: Int, val reps: String, val warmup: Int) {
+    data class Item(
+        val pattern: Pattern?, val choices: List<Choice>, val index: Int, val sets: Int, val reps: String, val warmup: Int,
+        val restSeconds: Int? = null,
+    ) {
         val choice get() = choices[index % choices.size]
     }
 
-    data class Day(val name: String, val subtitle: String, val items: List<Item>)
+    data class Day(val name: String, val subtitle: String, val items: List<Item>, val tip: String = "")
 
-    data class Input(val goal: Goal, val days: Int, val split: Int, val time: Time, val equip: Equip, val focus: Focus)
+    /** Dicas do treinador mostradas em cada dia (texto próprio do Forja). */
+    val tips = listOf(
+        "Desça o peso em 2 a 3 segundos e suba com força. A parte lenta é onde o músculo mais trabalha.",
+        "Use a mesma posição de pés, pegada e banco toda vez. Assim dá para comparar as cargas de verdade.",
+        "Pare cada série com 1 ou 2 repetições sobrando. Ir até a falha em todo exercício atrapalha a recuperação.",
+        "Faça a amplitude completa que for confortável. Dor na articulação é sinal para ajustar, não para insistir.",
+        "Anote todas as séries. É com esses números que o Trainer sugere a carga da próxima vez.",
+        "Aqueça o primeiro exercício com séries leves subindo a carga aos poucos antes das séries valendo.",
+    )
+
+    private fun cardioItem(equip: Equip): Item {
+        val c = if (equip == Equip.BODY) Choice("Caminhada", "Cardio", null) else Choice("Esteira", "Cardio", null)
+        return Item(null, listOf(c), 0, 1, "10 min", 0)
+    }
+
+    data class Input(
+        val goal: Goal, val days: Int, val split: Int, val time: Time, val equip: Equip, val focus: Focus,
+        val level: Level = Level.INTERMEDIATE,
+        val rest: Rest = Rest.MEDIUM,
+        val variety: Variety = Variety.VARIED,
+        val cardio: Boolean = false,
+        /** nomes (normalizados) que nunca devem entrar */
+        val excluded: Set<String> = emptySet(),
+        val injuries: Set<Injury> = emptySet(),
+    )
 
     fun normalize(s: String): String =
         Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
@@ -187,7 +255,7 @@ object RoutineGenerator {
     }
 
     /** Todas as escolhas para um movimento, da melhor para a pior. */
-    fun choicesFor(p: Pattern, equip: Equip, known: List<Known>): List<Choice> {
+    fun choicesFor(p: Pattern, equip: Equip, known: List<Known>, avoid: (String) -> Boolean = { false }): List<Choice> {
         val opts = options.filter { it.pattern == p && equip in it.equip }
         val out = mutableListOf<Pair<Choice, Int>>()
         val seen = mutableSetOf<String>()
@@ -203,10 +271,19 @@ object RoutineGenerator {
                 }
             }
         }
-        return out.sortedBy { it.second }.map { it.first }.ifEmpty { listOf(Choice(p.name, p.group, null)) }
+        return out.filter { !avoid(it.first.name) }.sortedBy { it.second }.map { it.first }
     }
 
-    private fun prescription(goal: Goal, p: Pattern, position: Int): Triple<Int, String, Int> {
+    private fun prescription(goal: Goal, level: Level, p: Pattern, position: Int): Triple<Int, String, Int> {
+        val base = basePrescription(goal, p, position)
+        return when (level) {
+            Level.BEGINNER -> Triple(minOf(base.first, 3), base.second, minOf(base.third, 1))
+            Level.INTERMEDIATE -> base
+            Level.ADVANCED -> Triple(if (p.compound) base.first + 1 else base.first, base.second, base.third)
+        }
+    }
+
+    private fun basePrescription(goal: Goal, p: Pattern, position: Int): Triple<Int, String, Int> {
         val first = position == 0 && p.compound
         return when (goal) {
             Goal.HYPERTROPHY -> when {
@@ -235,7 +312,8 @@ object RoutineGenerator {
         val used = mutableMapOf<Pattern, Int>() // quantas vezes cada movimento já apareceu (para variar)
         val letters = "ABCDEFG"
         return split.days.mapIndexed { di, t ->
-            var slots = t.slots.take(input.time.exercises)
+            val n0 = (input.time.exercises + if (input.level == Level.BEGINNER) -1 else 0).coerceAtLeast(3)
+            var slots = t.slots.take(n0)
             // foco: mais um exercício do grupo escolhido nos dias que já treinam esse grupo (ou no corpo todo)
             val extra = input.focus.patterns.firstOrNull { f -> slots.any { it.group == f.group } }
             if (extra != null) {
@@ -245,21 +323,25 @@ object RoutineGenerator {
             val n = (count[t.title] ?: 0) + 1
             count[t.title] = n
             val dayNames = mutableSetOf<String>()
-            val items = slots.mapIndexedNotNull { i, p ->
-                val choices = choicesFor(p, input.equip, known)
-                var idx = used[p] ?: 0
-                used[p] = idx + 1
-                // não repete o mesmo exercício no mesmo dia
-                var tries = 0
-                while (normalize(choices[idx % choices.size].name) in dayNames && tries < choices.size) { idx++; tries++ }
-                if (normalize(choices[idx % choices.size].name) in dayNames) return@mapIndexedNotNull null
-                dayNames += normalize(choices[idx % choices.size].name)
-                val (sets, reps, warm) = prescription(input.goal, p, i)
-                Item(p, choices, idx, sets, reps, warm)
-            }
+            val items = slots.mapIndexedNotNull { i, p0 ->
+                // se o movimento não tem opção (lesão, excluídos, equipamento), tenta um parecido
+                for (p in listOf(p0) + (fallback[p0] ?: emptyList())) {
+                    val choices = choicesFor(p, input.equip, known) { name ->
+                        val nn = " " + normalize(name) + " "
+                        normalize(name) in input.excluded || input.injuries.any { inj -> inj.avoid.any { nn.contains(it) } }
+                    }.filter { normalize(it.name) !in dayNames }
+                    if (choices.isEmpty()) continue
+                    val idx = if (input.variety == Variety.VARIED) used[p] ?: 0 else 0
+                    used[p] = (used[p] ?: 0) + 1
+                    dayNames += normalize(choices[idx % choices.size].name)
+                    val (sets, reps, warm) = prescription(input.goal, input.level, p, i)
+                    return@mapIndexedNotNull Item(p, choices, idx, sets, reps, warm, if (p.compound) input.rest.compound else input.rest.isolation)
+                }
+                null
+            } + if (input.cardio) listOf(cardioItem(input.equip)) else emptyList()
             val repeated = split.days.count { it.title == t.title } > 1
             val name = "${letters[di]} · ${t.title}" + if (repeated) " ${n}" else ""
-            Day(name, t.subtitle.ifBlank { slots.map { it.group }.distinct().joinToString(", ") }, items)
+            Day(name, t.subtitle.ifBlank { slots.map { it.group }.distinct().joinToString(", ") }, items, tips[(di + t.title.length) % tips.size])
         }
     }
 }

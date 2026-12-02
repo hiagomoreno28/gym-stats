@@ -31,6 +31,17 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FiberNew
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -81,7 +92,15 @@ private fun idealRange(group: String): IntRange = when (group) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TrainerScreen(vm: MainViewModel, openGenerator: () -> Unit, openWorkout: (Long) -> Unit, openExercise: (Long) -> Unit) {
+fun TrainerScreen(
+    vm: MainViewModel,
+    openGenerator: () -> Unit,
+    openWorkout: (Long) -> Unit,
+    openExercise: (Long) -> Unit,
+    openRoutine: (Long) -> Unit = {},
+    openSettings: () -> Unit = {},
+    openScience: () -> Unit = {},
+) {
     val plan by vm.trainerPlan.collectAsStateWithLifecycle()
     val days by vm.workoutDays.collectAsStateWithLifecycle()
     val routinesAll by vm.routines.collectAsStateWithLifecycle()
@@ -91,6 +110,8 @@ fun TrainerScreen(vm: MainViewModel, openGenerator: () -> Unit, openWorkout: (Lo
         value = plan?.let { vm.trainerOverview(it) }
     }
     var confirmEnd by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var reorder by remember { mutableStateOf(false) }
 
     Scaffold { pad ->
         LazyColumn(
@@ -99,9 +120,30 @@ fun TrainerScreen(vm: MainViewModel, openGenerator: () -> Unit, openWorkout: (Lo
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                Column(Modifier.padding(top = 12.dp, bottom = 6.dp)) {
-                    Text("FORJA TRAINER", style = Rotulo.copy(letterSpacing = 3.sp), color = MaterialTheme.colorScheme.primary)
-                    Text("Seu treinador.", style = MaterialTheme.typography.displaySmall)
+                Row(Modifier.padding(top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        Text("FORJA TRAINER", style = Rotulo.copy(letterSpacing = 3.sp), color = MaterialTheme.colorScheme.primary)
+                        Text("Seu treinador.", style = MaterialTheme.typography.displaySmall)
+                    }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Mais opções") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            if (plan != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Reordenar treinos") }, leadingIcon = { Icon(Icons.Default.SwapVert, null) },
+                                    onClick = { menu = false; reorder = true },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Configurações do programa") }, leadingIcon = { Icon(Icons.Default.Tune, null) },
+                                    onClick = { menu = false; openSettings() },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("Como o Trainer decide") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) },
+                                onClick = { menu = false; openScience() },
+                            )
+                        }
+                    }
                 }
             }
             val p = plan
@@ -182,6 +224,8 @@ fun TrainerScreen(vm: MainViewModel, openGenerator: () -> Unit, openWorkout: (Lo
                     }
                     items(o.nextExercises, key = { "s-${it.exerciseId}" }) { e -> SuggestionRow(e) { openExercise(e.exerciseId) } }
                 }
+                item { SectionTitle("Treinos do programa") }
+                items(o.days, key = { "d-${it.routine.id}" }) { d -> ProgramDayCard(d, isNext = d.routine.id == o.next?.id, done = d.routine.id in o.doneThisWeek) { openRoutine(d.routine.id) } }
                 item {
                     SectionTitle("Volume semanal")
                     Text(
@@ -204,10 +248,10 @@ fun TrainerScreen(vm: MainViewModel, openGenerator: () -> Unit, openWorkout: (Lo
             item {
                 Spacer(Modifier.size(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = openGenerator, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.AutoAwesome, null, Modifier.size(18.dp))
+                    OutlinedButton(onClick = openSettings, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Tune, null, Modifier.size(18.dp))
                         Spacer(Modifier.size(6.dp))
-                        Text("Refazer plano")
+                        Text("Configurações")
                     }
                     TextButton(onClick = { confirmEnd = true }, modifier = Modifier.weight(1f)) { Text("Encerrar plano") }
                 }
@@ -215,6 +259,9 @@ fun TrainerScreen(vm: MainViewModel, openGenerator: () -> Unit, openWorkout: (Lo
         }
     }
 
+    if (reorder) overview?.let { o ->
+        ReorderDialog(o.routines, onDismiss = { reorder = false }) { ids -> reorder = false; vm.reorderPlan(ids) }
+    }
     if (confirmEnd) ConfirmDialog(
         title = "Encerrar plano?",
         text = "As rotinas continuam salvas na tela Treino. Só o acompanhamento do Trainer é encerrado.",
@@ -345,4 +392,75 @@ private fun VolumeRow(group: String, planned: Int, done: Int) {
             if (done > 0) Box(Modifier.fillMaxWidth((done / max).coerceIn(0f, 1f)).height(10.dp).clip(CircleShape).background(GradienteForja))
         }
     }
+}
+
+@Composable
+private fun ProgramDayCard(d: MainViewModel.PlanDay, isNext: Boolean, done: Boolean, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = if (isNext) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)) else BordaCard,
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(d.routine.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), maxLines = 1)
+                when {
+                    done -> Icon(Icons.Default.Check, "Feito nesta semana", tint = Verde)
+                    isNext -> Text("PRÓXIMO", style = Rotulo.copy(fontSize = 10.sp), color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            if (d.routine.notes.isNotBlank()) Text(
+                d.routine.notes, Modifier.padding(top = 4.dp, bottom = 6.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            d.items.forEach { e ->
+                Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ExerciseThumb(e.name, e.group, 38.dp)
+                    Spacer(Modifier.size(12.dp))
+                    Column {
+                        Text(e.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                        val reps = when {
+                            e.range.isBlank() -> ""
+                            e.range.contains("min") -> " · ${e.range}"
+                            else -> " · ${e.range} repetições"
+                        }
+                        Text(
+                            "${e.sets} ${if (e.sets == 1) "série" else "séries"}$reps",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReorderDialog(routines: List<com.hiago.forja.data.Routine>, onDismiss: () -> Unit, onSave: (List<Long>) -> Unit) {
+    val list = remember { mutableStateListOf<com.hiago.forja.data.Routine>().apply { addAll(routines) } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Reordenar treinos") },
+        text = {
+            Column {
+                Text(
+                    "O Trainer segue esta ordem para escolher o próximo treino.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                list.forEachIndexed { i, r ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${i + 1}. ${r.name}", Modifier.weight(1f), maxLines = 1)
+                        IconButton(onClick = { if (i > 0) { val t = list[i - 1]; list[i - 1] = r; list[i] = t } }, enabled = i > 0) {
+                            Icon(Icons.Default.KeyboardArrowUp, "Subir")
+                        }
+                        IconButton(onClick = { if (i < list.size - 1) { val t = list[i + 1]; list[i + 1] = r; list[i] = t } }, enabled = i < list.size - 1) {
+                            Icon(Icons.Default.KeyboardArrowDown, "Descer")
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(list.map { it.id }) }) { Text("Salvar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
 }
