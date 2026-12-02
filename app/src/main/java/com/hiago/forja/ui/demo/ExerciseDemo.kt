@@ -35,6 +35,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 private val FloorColor = Color(0x33FFFFFF)
+private val Outline = Color(0xFF0A0A0C)
 
 /**
  * Demonstração 3D do exercício, desenhada em código: boneco articulado + equipamento,
@@ -104,6 +105,13 @@ private fun DrawScope.drawScene(prims: List<Prim>, yawDeg: Float, frame: Frame, 
         drawLine(FloorColor, project(fc + V(-ext, 0f, f)).first, project(fc + V(ext, 0f, f)).first, 1.5f)
     }
 
+    // sombra no chão
+    run {
+        val (c, _) = project(V(frame.center.x, 0f, frame.center.z))
+        val r = frame.radius * focal / camDist * 0.55f
+        drawOval(Color(0x55000000), Offset(c.x - r, c.y - r * 0.3f), androidx.compose.ui.geometry.Size(2 * r, r * 0.6f))
+    }
+
     val items = prims.map { pr ->
         val (a, da) = project(pr.p)
         val (b, db) = project(pr.q)
@@ -118,8 +126,13 @@ private fun DrawScope.drawScene(prims: List<Prim>, yawDeg: Float, frame: Frame, 
     items.sortedByDescending { it.depth }.forEach { item ->
         val shade = 1f - (item.depth - near) / range
         val col = lerp(lerp(item.color, Color.Black, 0.45f), item.color, 0.35f + 0.65f * shade)
-        if (item.ball) drawCircle(col, maxOf(item.width, minW), item.a)
-        else drawLine(col, item.a, item.b, maxOf(item.width, minW), cap = StrokeCap.Round)
+        val w = maxOf(item.width, minW)
+        // contorno escuro para separar braços, pernas e equipamento
+        val edge = if (thin) 1.2f else 2.6f
+        if (item.ball) drawCircle(Outline, w + edge * 0.5f, item.a)
+        else drawLine(Outline, item.a, item.b, w + edge, cap = StrokeCap.Round)
+        if (item.ball) drawCircle(col, w, item.a)
+        else drawLine(col, item.a, item.b, w, cap = StrokeCap.Round)
     }
 }
 

@@ -146,6 +146,29 @@ fun buildScene(demo: Demo, body: Body, highlight: Set<Part>): List<Prim> {
             seg(at - V(0.75f, 0f, 0f), at + V(0.75f, 0f, 0f), 0.035f, METAL)
             for (s in listOf(-0.6f, 0.6f)) seg(at + V(s - 0.03f, 0f, 0f), at + V(s + 0.03f, 0f, 0f), 0.32f, PLATE)
         }
+        Prop.PreacherPad -> {
+            // apoio inclinado sob os braços
+            val e = (body.elL + body.elR) * 0.5f
+            val sh = (body.shL + body.shR) * 0.5f
+            val d = (e - sh).norm()
+            val n = V(0f, -d.z, d.y).let { if (it.y > 0) it * -1f else it }.norm()
+            val a = sh + d * 0.06f + n * 0.07f
+            val b = e + d * 0.04f + n * 0.07f
+            for (x in listOf(-0.16f, 0f, 0.16f)) seg(a + V(x, 0f, 0f), b + V(x, 0f, 0f), 0.12f, PAD)
+            seg(b, down(b), 0.06f, FRAME)
+        }
+        Prop.Pedals -> {
+            val saddle = body.pelvis + V(0f, -0.11f, -0.02f)
+            seg(saddle + V(0f, 0f, -0.1f), saddle + V(0f, 0f, 0.12f), 0.13f, PAD)
+            seg(saddle, V(saddle.x, 0f, saddle.z - 0.1f), 0.05f, FRAME)
+            val c = (body.ankleL + body.ankleR) * 0.5f
+            seg(body.ankleL, body.ankleR, 0.03f, METAL)
+            ball(c, 0.07f, FRAME)
+            seg(c, (body.pelvis + c) * 0.5f + V(0f, -0.1f, 0f), 0.05f, FRAME)
+            seg(c + V(0f, 0f, 0.15f), V(c.x, 0.9f, c.z + 0.35f), 0.05f, FRAME)
+            seg(V(-0.25f, 1.02f, 0.5f), V(0.25f, 1.02f, 0.5f), 0.04f, METAL)
+            seg(V(c.x, 0f, c.z - 0.3f), V(c.x, 0f, c.z + 0.4f), 0.08f, FRAME)
+        }
         Prop.ShoulderPad -> {
             val at = body.neck - body.fwd * 0.14f
             val p0 = V(0f, at.y, at.z - 0.25f)
@@ -170,15 +193,48 @@ fun highlightFor(group: String): Set<Part> = when (group) {
     else -> emptySet()
 }
 
-private fun ease(u: Float): Float {
-    val x = ((u - 0.08f) / 0.84f).coerceIn(0f, 1f)
+private fun smooth(u: Float): Float {
+    val x = u.coerceIn(0f, 1f)
     return x * x * (3 - 2 * x)
 }
 
-/** Pose do momento [t] (0..1): vai de A para B e volta. */
-fun Demo.poseAt(t: Float): Pose {
-    val u = if (t < 0.5f) t * 2f else 2f - 2f * t
-    return lerp(a, b, ease(u))
+/** Pesos de Catmull-Rom: curva suave passando pelos quadros-chave. */
+private fun catmull(t: Float): List<Float> {
+    val t2 = t * t
+    val t3 = t2 * t
+    return listOf((-t3 + 2 * t2 - t) / 2f, (3 * t3 - 5 * t2 + 2) / 2f, (-3 * t3 + 4 * t2 + t) / 2f, (t3 - t2) / 2f)
+}
+
+private fun Demo.along(s: Float): Rig {
+    val n = keys.size
+    if (n == 1) return keys[0]
+    val x = s.coerceIn(0f, 1f) * (n - 1)
+    val i = minOf(x.toInt(), n - 2)
+    val f = x - i
+    val idx = listOf(i - 1, i, i + 1, i + 2).map { it.coerceIn(0, n - 1) }
+    return Rig.mix(idx.map { keys[it] }, catmull(f))
+}
+
+/**
+ * Pose do momento [t] (0..1). Movimento normal: pausa curta no início, fase de ida,
+ * pausa curta no fim e volta um pouco mais lenta (controlando o peso).
+ */
+fun Demo.poseAt(t: Float): Rig {
+    if (loop) {
+        val n = keys.size
+        val x = (t - kotlin.math.floor(t)) * n
+        val i = x.toInt() % n
+        val f = x - x.toInt()
+        val idx = listOf(i - 1, i, i + 1, i + 2).map { ((it % n) + n) % n }
+        return Rig.mix(idx.map { keys[it] }, catmull(f))
+    }
+    val s = when {
+        t < 0.06f -> 0f
+        t < 0.46f -> smooth((t - 0.06f) / 0.40f)
+        t < 0.54f -> 1f
+        else -> 1f - smooth((t - 0.54f) / 0.46f)
+    }
+    return along(s)
 }
 
 /** Centro e raio que enquadram o movimento inteiro. */
@@ -186,7 +242,8 @@ class Frame(val center: V, val radius: Float)
 
 fun Demo.frame(): Frame {
     val pts = mutableListOf<V>()
-    for (i in 0..4) pts += solve(poseAt(i / 8f)).points()
+    for (i in 0..8) pts += solve(poseAt(i / 16f)).points()
+    if (loop) for (i in 0..8) pts += solve(poseAt(0.5f + i / 16f)).points()
     pts += V(0f, 0f, 0f)
     val c = V(
         (pts.minOf { it.x } + pts.maxOf { it.x }) / 2f,
