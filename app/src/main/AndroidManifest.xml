@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Leitura dos treinos e do peso pelo app Desempenho: só apps com a mesma chave de assinatura. -->
+    <permission
+        android:name="com.hiago.forja.permission.LER_DADOS"
+        android:label="Ler treinos e peso do Forja"
+        android:protectionLevel="signature" />
+
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -35,6 +41,13 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+
+        <provider
+            android:name=".share.ForjaProvider"
+            android:authorities="com.hiago.forja.dados"
+            android:exported="true"
+            android:readPermission="com.hiago.forja.permission.LER_DADOS"
+            android:writePermission="com.hiago.forja.permission.LER_DADOS" />
 
         <activity
             android:name=".MainActivity"
