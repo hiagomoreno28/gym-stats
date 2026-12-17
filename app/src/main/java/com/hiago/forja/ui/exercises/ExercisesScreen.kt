@@ -220,7 +220,7 @@ fun ExerciseDetailScreen(vm: MainViewModel, exerciseId: Long, onBack: () -> Unit
     )
     if (confirmDelete) ConfirmDialog(
         title = "Excluir ${e.name}?",
-        text = "Todas as séries deste exercício em todos os treinos também serão apagadas. Se quiser manter o histórico, use \"Juntar com outro exercício\".",
+        text = "Todas as séries deste exercício em todos os treinos também serão apagadas (dá para desfazer logo em seguida). Se quiser manter o histórico, use \"Juntar com outro exercício\".",
         confirm = "Excluir",
         onDismiss = { confirmDelete = false },
         onConfirm = { vm.deleteExercise(e, onBack) },

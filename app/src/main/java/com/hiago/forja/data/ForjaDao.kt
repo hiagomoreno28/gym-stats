@@ -244,6 +244,23 @@ interface ForjaDao {
     @Query("DELETE FROM body_logs WHERE id = :id")
     suspend fun deleteBodyLog(id: Long)
 
+    // ---------- Desfazer ----------
+    @Query("SELECT * FROM workout_sets WHERE id = :id")
+    suspend fun setOnce(id: Long): WorkoutSet?
+
+    @Query("SELECT * FROM workout_sets WHERE exerciseId = :exerciseId")
+    suspend fun setsForExerciseOnce(exerciseId: Long): List<WorkoutSet>
+
+    @Query("SELECT * FROM routine_exercises WHERE exerciseId = :exerciseId")
+    suspend fun routineItemsForExerciseOnce(exerciseId: Long): List<RoutineExercise>
+
+    @Insert
+    suspend fun insertRoutineItems(items: List<RoutineExercise>)
+
+    /** Abre espaço na posição [order] para devolver um exercício removido do treino. */
+    @Query("UPDATE workout_sets SET exerciseOrder = exerciseOrder + 1 WHERE workoutId = :workoutId AND exerciseOrder >= :order")
+    suspend fun shiftExerciseOrders(workoutId: Long, order: Int)
+
     // ---------- Estatísticas ----------
     // Tudo agregado aqui no SQLite: a tela recebe poucas linhas (uma por treino ou por exercício)
     // em vez de todas as séries do histórico.

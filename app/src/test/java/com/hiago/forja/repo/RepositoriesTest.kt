@@ -273,4 +273,88 @@ class RepositoriesTest {
         assertEquals(20, item.targetSets)
         assertEquals(0, item.warmupSets)
     }
+
+    // ---------- Desfazer ----------
+
+    @Test fun desfazerSerieEExercicioDoTreino() = runBlocking {
+        val repo = WorkoutRepository(db) { now }
+        val ids = listOf("A", "B", "C").map { dao.insertExercise(Exercise(name = it, muscleGroup = "Outros")) }
+        val wid = repo.startEmpty("Treino")
+        repo.addExercises(dao.workoutOnce(wid)!!, ids)
+        val before = dao.setsForWorkoutOnce(wid)
+
+        val removedSet = repo.deleteSet(before[4].id)!!
+        assertEquals(8, dao.setsForWorkoutOnce(wid).size)
+        repo.restoreSet(removedSet)
+        assertEquals(before, dao.setsForWorkoutOnce(wid))
+
+        val removed = repo.removeExercise(wid, 1)
+        assertEquals(3, removed.size)
+        // mexe em outra série enquanto o aviso está na tela
+        val c = dao.setsForWorkoutOnce(wid).first { it.exerciseId == ids[2] }
+        dao.setWeight(c.id, 50.0)
+        repo.restoreExercise(wid, removed)
+        val after = dao.setsForWorkoutOnce(wid)
+        assertEquals(ids, after.distinctBy { it.exerciseOrder }.map { it.exerciseId })
+        assertEquals(50.0, after.first { it.id == c.id }.weightKg, 0.0)
+        assertEquals(before.map { it.id }.toSet(), after.map { it.id }.toSet())
+    }
+
+    @Test fun desfazerExclusaoDeTreino() = runBlocking {
+        importa()
+        val repo = WorkoutRepository(db) { now }
+        val w = dao.allWorkoutsOnce().first()
+        val sets = dao.setsForWorkoutOnce(w.id)
+        val deleted = repo.delete(w.id)!!
+        assertNull(dao.workoutOnce(w.id))
+        assertTrue(repo.restore(deleted))
+        assertEquals(w, dao.workoutOnce(w.id))
+        assertEquals(sets, dao.setsForWorkoutOnce(w.id))
+    }
+
+    @Test fun naoDevolveTreinoEmAndamentoSeJaTemOutro() = runBlocking {
+        val repo = WorkoutRepository(db) { now }
+        val first = repo.startEmpty("Um")
+        val deleted = repo.delete(first)!!
+        repo.startEmpty("Outro")
+        assertFalse(repo.restore(deleted))
+        assertNull(dao.workoutOnce(first))
+    }
+
+    @Test fun desfazerExclusaoDeExercicioDoCatalogo() = runBlocking {
+        val (routine, exId) = rotinaComHistorico()
+        val exercises = ExerciseRepository(db)
+        val e = dao.exerciseOnce(exId)!!
+        val sets = dao.setsForExerciseOnce(exId)
+        val items = dao.routineItemsOnce(routine.id)
+
+        val deleted = exercises.delete(e)
+        assertNull(dao.exerciseOnce(exId))
+        assertTrue(dao.setsForExerciseOnce(exId).isEmpty())
+        assertTrue(dao.routineItemsOnce(routine.id).isEmpty())
+
+        assertTrue(exercises.restore(deleted))
+        assertEquals(e, dao.exerciseOnce(exId))
+        assertEquals(sets, dao.setsForExerciseOnce(exId))
+        assertEquals(items, dao.routineItemsOnce(routine.id))
+    }
+
+    @Test fun naoDesfazExclusaoSeONomeJaFoiUsado() = runBlocking {
+        val exercises = ExerciseRepository(db)
+        val id = exercises.create("Remada", "Costas")!!
+        val deleted = exercises.delete(dao.exerciseOnce(id)!!)
+        exercises.create("Remada", "Costas")
+        assertFalse(exercises.restore(deleted))
+        assertEquals(1, dao.allExercisesOnce().count { it.name == "Remada" })
+    }
+
+    @Test fun desfazerExclusaoDeRotina() = runBlocking {
+        val (routine, _) = rotinaComHistorico()
+        val routines = RoutineRepository(db)
+        val items = routines.delete(routine)
+        assertNull(dao.routineOnce(routine.id))
+        routines.restore(routine, items)
+        assertEquals(routine, dao.routineOnce(routine.id))
+        assertEquals(items, dao.routineItemsOnce(routine.id))
+    }
 }

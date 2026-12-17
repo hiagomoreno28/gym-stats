@@ -114,7 +114,14 @@ class WorkoutRepository(private val db: ForjaDatabase, private val clock: () -> 
     suspend fun setWeight(id: Long, kg: Double) = dao.setWeight(id, kg)
     suspend fun setReps(id: Long, reps: Int) = dao.setReps(id, reps)
     suspend fun setSetType(id: Long, type: String) = dao.setType(id, type)
-    suspend fun deleteSet(id: Long) = dao.deleteSet(id)
+    /** Apaga a série e devolve como ela era, para poder desfazer. */
+    suspend fun deleteSet(id: Long): WorkoutSet? {
+        val s = dao.setOnce(id) ?: return null
+        dao.deleteSet(id)
+        return s
+    }
+
+    suspend fun restoreSet(s: WorkoutSet) { dao.insertSet(s) }
 
     suspend fun copyIntoSet(id: Long, kg: Double, reps: Int) = db.withTransaction {
         dao.setWeight(id, kg)
@@ -136,12 +143,25 @@ class WorkoutRepository(private val db: ForjaDatabase, private val clock: () -> 
         return Records.hits(set.copy(done = true, reps = reps), dao.bestsBefore(set.exerciseId, workoutStart))
     }
 
-    suspend fun removeExercise(workoutId: Long, order: Int) = db.withTransaction {
+    /** Tira o exercício do treino e devolve as séries que tinha, para poder desfazer. */
+    suspend fun removeExercise(workoutId: Long, order: Int): List<WorkoutSet> = db.withTransaction {
+        val removed = dao.setsForWorkoutOnce(workoutId).filter { it.exerciseOrder == order }
         dao.deleteExerciseFromWorkout(workoutId, order)
         // reordena para não deixar buracos
         val sets = dao.setsForWorkoutOnce(workoutId)
         val orders = sets.map { it.exerciseOrder }.distinct().sorted()
         dao.updateSets(sets.map { it.copy(exerciseOrder = orders.indexOf(it.exerciseOrder)) })
+        removed
+    }
+
+    /** Devolve o exercício removido para a mesma posição, mantendo o que foi mexido depois nos outros. */
+    suspend fun restoreExercise(workoutId: Long, removed: List<WorkoutSet>) {
+        if (removed.isEmpty()) return
+        db.withTransaction {
+            val order = removed.first().exerciseOrder
+            dao.shiftExerciseOrders(workoutId, order)
+            dao.insertSets(removed)
+        }
     }
 
     suspend fun moveExercise(workoutId: Long, order: Int, delta: Int) = db.withTransaction {
@@ -165,7 +185,23 @@ class WorkoutRepository(private val db: ForjaDatabase, private val clock: () -> 
         dao.updateWorkout(w.copy(endTime = clock()))
     }
 
-    suspend fun delete(id: Long) = dao.deleteWorkout(id)
+    data class DeletedWorkout(val workout: Workout, val sets: List<WorkoutSet>)
+
+    /** Exclui o treino e devolve o que tinha, para poder desfazer. */
+    suspend fun delete(id: Long): DeletedWorkout? = db.withTransaction {
+        val w = dao.workoutOnce(id) ?: return@withTransaction null
+        val sets = dao.setsForWorkoutOnce(id)
+        dao.deleteWorkout(id)
+        DeletedWorkout(w, sets)
+    }
+
+    /** Desfaz [delete]. Não devolve um treino em andamento se outro já foi começado. */
+    suspend fun restore(d: DeletedWorkout): Boolean = db.withTransaction {
+        if (d.workout.endTime == null && dao.activeWorkoutOnce() != null) return@withTransaction false
+        dao.insertWorkout(d.workout)
+        dao.insertSets(d.sets)
+        true
+    }
 
     suspend fun saveAsRoutine(w: Workout): Long = db.withTransaction {
         val rid = dao.insertRoutine(Routine(name = w.title))

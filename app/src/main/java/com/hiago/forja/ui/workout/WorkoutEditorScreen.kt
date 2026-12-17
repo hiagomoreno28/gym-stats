@@ -268,7 +268,7 @@ fun WorkoutEditorScreen(
     }
     if (confirmDelete) ConfirmDialog(
         title = if (active) "Descartar treino?" else "Excluir treino?",
-        text = "Isso não pode ser desfeito.",
+        text = "Dá para desfazer logo em seguida, no aviso que aparece embaixo.",
         confirm = if (active) "Descartar" else "Excluir",
         onDismiss = { confirmDelete = false },
         onConfirm = { vm.deleteWorkout(w.id, onBack) },
@@ -443,7 +443,7 @@ private fun ExerciseBlock(
         text = "Todas as séries deste exercício neste treino serão apagadas.",
         confirm = "Remover",
         onDismiss = { confirmRemove = false },
-        onConfirm = { vm.removeExercise(w.id, order) },
+        onConfirm = { vm.removeExercise(w.id, order, first.exerciseName) },
     )
 }
 

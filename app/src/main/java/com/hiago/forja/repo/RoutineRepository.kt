@@ -11,7 +11,18 @@ class RoutineRepository(private val db: ForjaDatabase) {
 
     suspend fun create(name: String = "Nova rotina"): Long = dao.insertRoutine(Routine(name = name))
     suspend fun update(r: Routine) = dao.updateRoutine(r)
-    suspend fun delete(r: Routine) = dao.deleteRoutine(r)
+    /** Exclui a rotina e devolve os itens dela, para poder desfazer. */
+    suspend fun delete(r: Routine): List<RoutineExercise> = db.withTransaction {
+        val items = dao.routineItemsOnce(r.id)
+        dao.deleteRoutine(r)
+        items
+    }
+
+    suspend fun restore(r: Routine, items: List<RoutineExercise>) = db.withTransaction {
+        dao.insertRoutine(r)
+        val alive = items.filter { dao.exerciseOnce(it.exerciseId) != null }
+        dao.insertRoutineItems(alive)
+    }
 
     suspend fun addItems(routineId: Long, exerciseIds: List<Long>) = db.withTransaction {
         var pos = dao.routineItemsOnce(routineId).size

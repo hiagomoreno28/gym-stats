@@ -14,7 +14,7 @@ Cada push na branch `main` gera um APK novo automaticamente.
 ## Trazer o histórico do Hevy
 
 No Hevy: Perfil → Configurações → Exportar e importar dados → Exportar treinos.
-No Forja: Histórico → ícone de importar/exportar → Escolher arquivo CSV.
+No Forja: Histórico → ícone de backup e importação → Escolher arquivo CSV.
 
 ## Funções
 
@@ -23,7 +23,10 @@ No Forja: Histórico → ícone de importar/exportar → Escolher arquivo CSV.
 - **Histórico:** todos os treinos, editáveis (corrigir carga, apagar série, adicionar exercício, renomear, excluir).
 - **Exercícios:** lista com busca e grupos musculares. Criar, renomear, excluir ou juntar dois exercícios (útil depois de importar do Hevy, que usa nomes em inglês).
 - **Estatísticas:** volume por semana, treinos por semana, sequência de semanas, séries por grupo muscular, recordes e 1RM estimado por exercício, com gráfico de evolução.
-- **Backup:** exporta tudo em CSV (mesmo formato do Hevy) para reimportar quando quiser.
+- **Backup completo:** um arquivo JSON com tudo (treinos, exercícios com notas e descanso, rotinas, medições, metas, lembrete, plano do Trainer, descanso padrão). Restaurar troca o conteúdo do app pelo do arquivo.
+- **Backup automático:** escolha uma pasta (de preferência uma que sincronize com a nuvem) e o Forja grava um backup completo por semana, guardando os 8 mais recentes.
+- **Desfazer:** apagar série, exercício do treino, treino, exercício do catálogo, rotina ou medição mostra um aviso com "Desfazer".
+- **Exportar CSV:** só os treinos, no formato do Hevy, para planilhas ou outros apps.
 
 ## Para mexer no código
 

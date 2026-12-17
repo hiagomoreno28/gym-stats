@@ -14,7 +14,9 @@ import com.hiago.forja.data.Workout
 import com.hiago.forja.data.WorkoutSet
 import com.hiago.forja.generator.RoutineGenerator
 import com.hiago.forja.goals.Goals
+import com.hiago.forja.backup.AutoBackup
 import com.hiago.forja.repo.BackupRepository
+import com.hiago.forja.repo.FullBackup
 import com.hiago.forja.repo.ExerciseRepository
 import com.hiago.forja.repo.PlanRepository
 import com.hiago.forja.repo.RoutineRepository
@@ -51,6 +53,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val routinesRepo = RoutineRepository(db)
     private val planRepo = PlanRepository(db, app)
     private val backupRepo = BackupRepository(db)
+    private val fullBackup = FullBackup(db, app)
 
     val exercises = dao.exercises().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val routines = dao.routines().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -65,7 +68,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun saveBodyLog(b: BodyLog) = viewModelScope.launch {
         if (b.id == 0L) dao.insertBodyLog(b) else dao.updateBodyLog(b)
     }
-    fun deleteBodyLog(id: Long) = viewModelScope.launch { dao.deleteBodyLog(id) }
+    fun deleteBodyLog(id: Long) = viewModelScope.launch {
+        val old = bodyLogs.value.firstOrNull { it.id == id }
+        dao.deleteBodyLog(id)
+        if (old != null) offerUndo("Medição apagada") { dao.insertBodyLog(old) }
+    }
 
     // ---------------- Estatísticas (agregadas no banco) ----------------
     val workoutStats = dao.workoutStats().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -148,7 +155,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Copia carga e reps (ex.: da coluna "Anterior") para a série. */
     fun copyIntoSet(id: Long, kg: Double, reps: Int) = viewModelScope.launch { workoutsRepo.copyIntoSet(id, kg, reps) }
-    fun deleteSet(id: Long) = viewModelScope.launch { workoutsRepo.deleteSet(id) }
+    fun deleteSet(id: Long) = viewModelScope.launch {
+        val old = workoutsRepo.deleteSet(id) ?: return@launch
+        offerUndo("Série removida") { workoutsRepo.restoreSet(old) }
+    }
 
     fun setExerciseRest(exerciseId: Long, seconds: Int?) = viewModelScope.launch { exercisesRepo.setRest(exerciseId, seconds) }
     fun setExerciseNote(exerciseId: Long, note: String) = viewModelScope.launch { exercisesRepo.setNote(exerciseId, note) }
@@ -168,7 +178,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!set.done && workoutActive && seconds > 0) startRest(seconds)
     }
 
-    fun removeExercise(workoutId: Long, order: Int) = viewModelScope.launch { workoutsRepo.removeExercise(workoutId, order) }
+    fun removeExercise(workoutId: Long, order: Int, name: String = "Exercício") = viewModelScope.launch {
+        val removed = workoutsRepo.removeExercise(workoutId, order)
+        if (removed.isNotEmpty()) offerUndo("$name removido do treino") { workoutsRepo.restoreExercise(workoutId, removed) }
+    }
     fun moveExercise(workoutId: Long, order: Int, delta: Int) = viewModelScope.launch { workoutsRepo.moveExercise(workoutId, order, delta) }
 
     @Suppress("DEPRECATION")
@@ -185,12 +198,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         workoutsRepo.finish(w)
         skipRest()
         onDone()
+        forja.appScope.launch { AutoBackup.runIfDue(forja, db) }
     }
 
     fun deleteWorkout(id: Long, onDone: () -> Unit = {}) = viewModelScope.launch {
-        workoutsRepo.delete(id)
-        skipRest()
+        val old = workoutsRepo.delete(id)
+        if (old?.workout?.endTime == null) skipRest()
         onDone()
+        if (old != null) offerUndo(if (old.workout.endTime == null) "Treino descartado" else "Treino excluído") {
+            if (!workoutsRepo.restore(old)) _messages.tryEmit("Não deu para desfazer: já tem outro treino em andamento.")
+        }
     }
 
     fun saveWorkoutAsRoutine(w: Workout, onDone: (Long) -> Unit) = viewModelScope.launch {
@@ -209,7 +226,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateExercise(e: Exercise) = viewModelScope.launch { exercisesRepo.update(e) }
-    fun deleteExercise(e: Exercise, onDone: () -> Unit) = viewModelScope.launch { exercisesRepo.delete(e); onDone() }
+    fun deleteExercise(e: Exercise, onDone: () -> Unit) = viewModelScope.launch {
+        val old = exercisesRepo.delete(e)
+        onDone()
+        offerUndo("${e.name} excluído") {
+            if (!exercisesRepo.restore(old)) _messages.tryEmit("Não deu para desfazer: já existe outro exercício com esse nome.")
+        }
+    }
 
     /** Junta o exercício [from] dentro de [to] (útil depois de importar do Hevy). */
     fun mergeExercise(from: Exercise, to: Exercise, onDone: () -> Unit) = viewModelScope.launch {
@@ -220,7 +243,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------- Rotinas ----------------
     fun createRoutine(onCreated: (Long) -> Unit) = viewModelScope.launch { onCreated(routinesRepo.create()) }
     fun updateRoutine(r: Routine) = viewModelScope.launch { routinesRepo.update(r) }
-    fun deleteRoutine(r: Routine, onDone: () -> Unit) = viewModelScope.launch { routinesRepo.delete(r); onDone() }
+    fun deleteRoutine(r: Routine, onDone: () -> Unit) = viewModelScope.launch {
+        val items = routinesRepo.delete(r)
+        onDone()
+        offerUndo("Rotina ${r.name} excluída") { routinesRepo.restore(r, items) }
+    }
     fun addRoutineItems(routineId: Long, exerciseIds: List<Long>) = viewModelScope.launch { routinesRepo.addItems(routineId, exerciseIds) }
     fun removeRoutineItem(routineId: Long, itemId: Long) = viewModelScope.launch { routinesRepo.removeItem(routineId, itemId) }
     fun moveRoutineItem(routineId: Long, index: Int, delta: Int) = viewModelScope.launch { routinesRepo.moveItem(routineId, index, delta) }
@@ -247,6 +274,63 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun endPlan() = planRepo.end()
 
     suspend fun trainerOverview(plan: TrainerStore.Plan): TrainerOverview = planRepo.overview(plan)
+
+    // ---------------- Desfazer ----------------
+    /** Ação que acabou de apagar algo: a tela mostra a mensagem com o botão "Desfazer". */
+    class UndoEvent(val message: String, val undo: suspend () -> Unit)
+    private val _undo = MutableSharedFlow<UndoEvent>(extraBufferCapacity = 4)
+    val undoEvents: SharedFlow<UndoEvent> = _undo.asSharedFlow()
+    /** Avisos curtos sem ação. */
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    private fun offerUndo(message: String, undo: suspend () -> Unit) { _undo.tryEmit(UndoEvent(message, undo)) }
+    fun undo(e: UndoEvent) = viewModelScope.launch { e.undo() }
+
+    // ---------------- Backup completo ----------------
+    val autoBackup = AutoBackup.state
+
+    fun exportFull(uri: Uri, onResult: (String) -> Unit) = viewModelScope.launch {
+        val msg = runCatching {
+            val json = fullBackup.export()
+            ctx.contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                ?: error("Não consegui criar o arquivo.")
+            "Backup completo salvo: ${fullBackup.inspect(json)}."
+        }.getOrElse { "Erro ao salvar o backup: ${it.message}" }
+        onResult(msg)
+    }
+
+    /** Lê o arquivo escolhido e diz o que tem nele, sem gravar nada. */
+    suspend fun inspectFull(uri: Uri): Result<FullBackup.Summary> = runCatching {
+        fullBackup.inspect(readText(uri))
+    }
+
+    fun restoreFull(uri: Uri, onResult: (String) -> Unit) = viewModelScope.launch {
+        val msg = runCatching {
+            val s = fullBackup.restore(readText(uri))
+            Goals.reload(ctx)
+            TrainerStore.reload(ctx)
+            RestTimer.reloadDefault(ctx)
+            "Backup restaurado: $s."
+        }.getOrElse { "Erro ao restaurar: ${it.message}" }
+        onResult(msg)
+    }
+
+    private fun readText(uri: Uri): String =
+        ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: error("Não consegui abrir o arquivo.")
+
+    fun setAutoBackupFolder(uri: Uri?, onResult: (String) -> Unit = {}) = viewModelScope.launch {
+        val msg = runCatching {
+            AutoBackup.setFolder(ctx, uri)
+            if (uri == null) "Backup automático desligado." else "Backup automático ligado. Primeiro arquivo: ${AutoBackup.runNow(ctx, db)}."
+        }.getOrElse { "Erro no backup automático: ${it.message}" }
+        onResult(msg)
+    }
+
+    fun backupNow(onResult: (String) -> Unit) = viewModelScope.launch {
+        val msg = runCatching { "Backup salvo: ${AutoBackup.runNow(ctx, db)}." }.getOrElse { "Erro no backup: ${it.message}" }
+        onResult(msg)
+    }
 
     // ---------------- Importar / exportar ----------------
     fun importHevy(uri: Uri, onResult: (String) -> Unit) = viewModelScope.launch {

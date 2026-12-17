@@ -22,6 +22,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -85,8 +91,21 @@ fun ForjaNav() {
         }
     }
 
+    // "Desfazer" depois de apagar algo, e avisos curtos, em qualquer tela
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        vm.undoEvents.collectLatest { ev ->
+            val r = snackbar.showSnackbar(ev.message, actionLabel = "Desfazer", withDismissAction = true, duration = SnackbarDuration.Long)
+            if (r == SnackbarResult.ActionPerformed) vm.undo(ev)
+        }
+    }
+    LaunchedEffect(Unit) {
+        vm.messages.collect { snackbar.showSnackbar(it, withDismissAction = true) }
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
+        snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (showBar) Column {
                 HorizontalDivider(color = com.hiago.forja.ui.theme.Linha)
