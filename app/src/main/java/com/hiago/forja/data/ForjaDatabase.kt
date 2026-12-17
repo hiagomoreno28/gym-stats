@@ -42,8 +42,8 @@ abstract class ForjaDatabase : RoomDatabase() {
             }
         }
 
-        fun create(context: Context): ForjaDatabase =
-            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db")
+        fun create(context: Context, name: String = "forja.db"): ForjaDatabase =
+            Room.databaseBuilder(context, ForjaDatabase::class.java, name)
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }

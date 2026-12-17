@@ -74,7 +74,7 @@ private val Gold = Color(0xFFFFC23D)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkoutSummaryScreen(vm: MainViewModel, workoutId: Long, onClose: () -> Unit, openExercise: (Long) -> Unit) {
-    val report by produceState<MainViewModel.WorkoutReport?>(null, workoutId) { value = vm.buildReport(workoutId) }
+    val report by produceState<com.hiago.forja.repo.WorkoutReport?>(null, workoutId) { value = vm.buildReport(workoutId) }
     var sharing by remember { mutableStateOf(false) }
     report?.let { if (sharing) ShareDialog(it) { sharing = false } }
 
@@ -189,7 +189,7 @@ fun WorkoutSummaryScreen(vm: MainViewModel, workoutId: Long, onClose: () -> Unit
 }
 
 @Composable
-private fun ShareDialog(r: MainViewModel.WorkoutReport, onDismiss: () -> Unit) {
+private fun ShareDialog(r: com.hiago.forja.repo.WorkoutReport, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     var format by remember { mutableStateOf(ShareCard.Format.FEED) }
     val bmp by produceState<android.graphics.Bitmap?>(null, format) {

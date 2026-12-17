@@ -112,7 +112,11 @@ interface ForjaDao {
     @Query("SELECT * FROM workouts WHERE id = :id")
     suspend fun workoutOnce(id: Long): Workout?
 
-    @Query("SELECT COUNT(*) FROM workouts WHERE startTime = :startTime")
+    /**
+     * Treinos que começaram no mesmo minuto. O CSV guarda o horário só até os minutos, então comparar
+     * o milissegundo exato deixaria passar duplicatas ao reimportar um backup do próprio Forja.
+     */
+    @Query("SELECT COUNT(*) FROM workouts WHERE startTime / 60000 = :startTime / 60000")
     suspend fun countWorkoutsAt(startTime: Long): Int
 
     @Insert
@@ -241,11 +245,56 @@ interface ForjaDao {
     suspend fun deleteBodyLog(id: Long)
 
     // ---------- Estatísticas ----------
+    // Tudo agregado aqui no SQLite: a tela recebe poucas linhas (uma por treino ou por exercício)
+    // em vez de todas as séries do histórico.
+
+    /** Totais de cada treino finalizado que tem pelo menos uma série feita. */
+    @Query(
+        "SELECT w.id AS workoutId, w.startTime, w.endTime, " +
+            "COALESCE(SUM(CASE WHEN s.isWarmup = 0 THEN s.weightKg * s.reps ELSE 0 END), 0) AS volume, " +
+            "SUM(CASE WHEN s.isWarmup = 0 THEN 1 ELSE 0 END) AS sets " +
+            "FROM workouts w JOIN workout_sets s ON s.workoutId = w.id " +
+            "WHERE s.done = 1 AND w.endTime IS NOT NULL GROUP BY w.id ORDER BY w.startTime"
+    )
+    fun workoutStats(): Flow<List<WorkoutStat>>
+
+    /** Por exercício, entre [from] (incluso) e [to] (excluso): em quantos treinos apareceu e quantas séries válidas. */
+    @Query(
+        "SELECT e.id AS exerciseId, e.name, e.muscleGroup, COUNT(DISTINCT s.workoutId) AS times, " +
+            "SUM(CASE WHEN s.isWarmup = 0 THEN 1 ELSE 0 END) AS sets " +
+            "FROM workout_sets s JOIN workouts w ON w.id = s.workoutId JOIN exercises e ON e.id = s.exerciseId " +
+            "WHERE s.done = 1 AND w.endTime IS NOT NULL AND w.startTime >= :from AND w.startTime < :to " +
+            "GROUP BY e.id"
+    )
+    fun exerciseStats(from: Long, to: Long): Flow<List<ExerciseStat>>
+
+    /** Maior carga, maior 1RM estimado (Epley) e última data de cada exercício, sem aquecimento. */
+    @Query(
+        "SELECT e.id AS exerciseId, e.name, MAX(s.weightKg) AS bestKg, " +
+            "MAX(CASE WHEN s.reps <= 0 THEN 0 WHEN s.reps = 1 THEN s.weightKg ELSE s.weightKg * (1 + s.reps / 30.0) END) AS best1rm, " +
+            "MAX(w.startTime) AS lastDate " +
+            "FROM workout_sets s JOIN workouts w ON w.id = s.workoutId JOIN exercises e ON e.id = s.exerciseId " +
+            "WHERE s.done = 1 AND s.isWarmup = 0 AND w.endTime IS NOT NULL " +
+            "GROUP BY e.id ORDER BY lastDate DESC"
+    )
+    fun exerciseRecords(): Flow<List<ExerciseRecord>>
+
+    /** Séries válidas (sem aquecimento) de um exercício, para a tela de detalhes. */
     @Query(
         "SELECT s.workoutId, w.startTime, w.endTime, s.exerciseId, e.name AS exerciseName, e.muscleGroup, " +
             "s.weightKg, s.reps, s.isWarmup FROM workout_sets s " +
             "JOIN workouts w ON w.id = s.workoutId JOIN exercises e ON e.id = s.exerciseId " +
-            "WHERE s.done = 1 AND w.endTime IS NOT NULL ORDER BY w.startTime"
+            "WHERE s.exerciseId = :exerciseId AND s.done = 1 AND s.isWarmup = 0 AND w.endTime IS NOT NULL " +
+            "ORDER BY w.startTime"
     )
-    fun allSetPoints(): Flow<List<SetPoint>>
+    fun setPointsForExercise(exerciseId: Long): Flow<List<SetPoint>>
+
+    /** Séries feitas de um treino, com o nome do exercício (resumo do treino). */
+    @Query(
+        "SELECT s.*, e.name AS exerciseName, e.muscleGroup AS exerciseMuscle, e.restSeconds AS exerciseRest, " +
+            "e.note AS exerciseNote FROM workout_sets s " +
+            "JOIN exercises e ON e.id = s.exerciseId WHERE s.workoutId = :workoutId AND s.done = 1 " +
+            "ORDER BY s.exerciseOrder, s.setIndex"
+    )
+    suspend fun doneSetsForWorkoutOnce(workoutId: Long): List<SetWithExercise>
 }

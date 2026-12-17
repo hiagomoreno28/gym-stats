@@ -51,14 +51,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiago.forja.MainViewModel
-import com.hiago.forja.data.SetPoint
-import com.hiago.forja.e1rm
+import com.hiago.forja.data.ExerciseStat
+import com.hiago.forja.stats.StatsCalc
 import com.hiago.forja.fmtDate
 import com.hiago.forja.fmtDuration
 import com.hiago.forja.fmtKg
 import com.hiago.forja.fmtShort
 import com.hiago.forja.fmtVolume
-import com.hiago.forja.toLocalDate
 import com.hiago.forja.ui.components.BarChart
 import com.hiago.forja.ui.demo.ExerciseThumb
 import com.hiago.forja.ui.components.RadarChart
@@ -68,10 +67,7 @@ import com.hiago.forja.weekStart
 import java.time.LocalDate
 import kotlin.math.abs
 
-private data class Record(val exerciseId: Long, val name: String, val bestKg: Double, val best1rm: Double, val lastDate: Long)
 private data class Period(val days: Int, val label: String)
-private data class Totals(val workouts: Int, val durationMs: Long, val volume: Double, val sets: Int)
-private data class TopExercise(val exerciseId: Long, val name: String, val group: String, val times: Int, val sets: Int)
 
 private val periods = listOf(
     Period(7, "Últimos 7 dias"),
@@ -97,60 +93,40 @@ private val groupColors = mapOf(
     "Abdômen" to Color(0xFF34D1C9), "Cardio" to Color(0xFFFF6B6B),
 )
 
-private fun totals(points: List<SetPoint>): Totals {
-    val byWorkout = points.groupBy { it.workoutId }
-    val work = points.filter { !it.isWarmup }
-    return Totals(
-        workouts = byWorkout.size,
-        durationMs = byWorkout.values.sumOf { s -> ((s.first().endTime ?: s.first().startTime) - s.first().startTime).coerceAtLeast(0) },
-        volume = work.sumOf { it.weightKg * it.reps },
-        sets = work.size,
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsScreen(vm: MainViewModel, openExercise: (Long) -> Unit, openBody: () -> Unit = {}) {
-    val points by vm.setPoints.collectAsStateWithLifecycle()
+    val stats by vm.workoutStats.collectAsStateWithLifecycle()
+    val records by vm.exerciseRecords.collectAsStateWithLifecycle()
     var weeks by rememberSaveable { mutableIntStateOf(12) }
     var periodIdx by rememberSaveable { mutableIntStateOf(1) }
     var periodMenu by remember { mutableStateOf(false) }
     var showAllTop by remember { mutableStateOf(false) }
     val period = periods[periodIdx]
 
-    val now = System.currentTimeMillis()
+    // "agora" fica fixo enquanto o período não muda, para as consultas não serem refeitas a cada quadro
+    val now = remember(periodIdx) { System.currentTimeMillis() }
     val dayMs = 86_400_000L
     val curStart = now - period.days * dayMs
     val prevStart = now - 2 * period.days * dayMs
-    val cur = points.filter { it.startTime >= curStart }
-    val prev = points.filter { it.startTime in prevStart until curStart }
-    val curTotals = totals(cur)
-    val prevTotals = totals(prev)
+    val curEx by remember(curStart) { vm.exerciseStats(curStart, Long.MAX_VALUE) }.collectAsStateWithLifecycle(emptyList())
+    val prevEx by remember(curStart) { vm.exerciseStats(prevStart, curStart) }.collectAsStateWithLifecycle(emptyList())
+    val curTotals = remember(stats, curStart) { StatsCalc.totals(StatsCalc.between(stats, curStart)) }
+    val prevTotals = remember(stats, curStart) { StatsCalc.totals(StatsCalc.between(stats, prevStart, curStart)) }
 
-    fun radarValues(list: List<SetPoint>) = radarAxes.map { (_, groups) ->
-        list.count { !it.isWarmup && it.muscleGroup in groups }.toDouble()
+    fun radarValues(list: List<ExerciseStat>): List<Double> {
+        val byMuscle = StatsCalc.setsByMuscle(list)
+        return radarAxes.map { (_, groups) -> groups.sumOf { byMuscle[it] ?: 0 }.toDouble() }
     }
 
-    val topExercises = cur.groupBy { it.exerciseId }.map { (id, list) ->
-        TopExercise(id, list.first().exerciseName, list.first().muscleGroup, list.map { it.workoutId }.distinct().size, list.count { !it.isWarmup })
-    }.sortedWith(compareByDescending<TopExercise> { it.times }.thenByDescending { it.sets })
+    val topExercises = remember(curEx) { StatsCalc.topExercises(curEx) }
 
     val today = LocalDate.now()
     val thisWeek = weekStart(today)
     val weekStarts = (weeks - 1 downTo 0).map { thisWeek.minusWeeks(it.toLong()) }
-    val work = points.filter { !it.isWarmup }
-    val byWeekVolume = work.groupBy { weekStart(it.startTime.toLocalDate()) }.mapValues { (_, v) -> v.sumOf { it.weightKg * it.reps } }
-    val workoutsByWeek = points.distinctBy { it.workoutId }.groupBy { weekStart(it.startTime.toLocalDate()) }.mapValues { it.value.size.toDouble() }
-    val streak = run {
-        var w = thisWeek
-        if ((workoutsByWeek[w] ?: 0.0) == 0.0) w = w.minusWeeks(1)
-        var n = 0
-        while ((workoutsByWeek[w] ?: 0.0) > 0) { n++; w = w.minusWeeks(1) }
-        n
-    }
-    val records = work.groupBy { it.exerciseId }.map { (id, list) ->
-        Record(id, list.first().exerciseName, list.maxOf { it.weightKg }, list.maxOf { e1rm(it.weightKg, it.reps) }, list.maxOf { it.startTime })
-    }.sortedByDescending { it.lastDate }
+    val byWeekVolume = remember(stats) { StatsCalc.volumeByWeek(stats) }
+    val workoutsByWeek = remember(stats) { StatsCalc.workoutsByWeek(stats) }
+    val streak = remember(workoutsByWeek) { StatsCalc.weekStreak(workoutsByWeek, today) }
     val labels = weekStarts.mapIndexed { i, d -> if (i % 3 == (weeks - 1) % 3) fmtShort(d) else "" }
 
     Scaffold(topBar = { TopAppBar(title = { Text("Estatísticas", style = MaterialTheme.typography.headlineMedium) }) }) { pad ->
@@ -159,7 +135,7 @@ fun StatsScreen(vm: MainViewModel, openExercise: (Long) -> Unit, openBody: () ->
                 com.hiago.forja.ui.body.BodySummaryCard(vm, openBody)
                 Spacer(Modifier.size(12.dp))
             }
-            if (points.isEmpty()) {
+            if (stats.isEmpty()) {
                 item {
                     Text(
                         "Suas estatísticas aparecem aqui depois do primeiro treino finalizado (ou depois de importar o histórico do Hevy).",
@@ -203,8 +179,8 @@ fun StatsScreen(vm: MainViewModel, openExercise: (Long) -> Unit, openBody: () ->
                 )
                 RadarChart(
                     axes = radarAxes.map { it.first },
-                    current = radarValues(cur),
-                    previous = radarValues(prev),
+                    current = radarValues(curEx),
+                    previous = radarValues(prevEx),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     LegendDot(MaterialTheme.colorScheme.primary, "Atual")
@@ -229,8 +205,8 @@ fun StatsScreen(vm: MainViewModel, openExercise: (Long) -> Unit, openBody: () ->
                     Modifier.fillMaxWidth().clickable { openExercise(t.exerciseId) }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val c = groupColors[t.group] ?: MaterialTheme.colorScheme.outline
-                    ExerciseThumb(t.name, t.group, 52.dp, background = c.copy(alpha = 0.18f))
+                    val c = groupColors[t.muscleGroup] ?: MaterialTheme.colorScheme.outline
+                    ExerciseThumb(t.name, t.muscleGroup, 52.dp, background = c.copy(alpha = 0.18f))
                     Spacer(Modifier.size(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(t.name, style = MaterialTheme.typography.bodyLarge)
@@ -265,7 +241,7 @@ fun StatsScreen(vm: MainViewModel, openExercise: (Long) -> Unit, openBody: () ->
                 SectionTitle("Volume por semana")
                 BarChart(weekStarts.map { byWeekVolume[it] ?: 0.0 }, labels, valueLabel = { fmtVolume(it) })
                 SectionTitle("Treinos por semana")
-                BarChart(weekStarts.map { workoutsByWeek[it] ?: 0.0 }, labels, valueLabel = { it.toInt().toString() })
+                BarChart(weekStarts.map { (workoutsByWeek[it] ?: 0).toDouble() }, labels, valueLabel = { it.toInt().toString() })
                 SectionTitle("Recordes por exercício")
                 Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
                     Text("Exercício", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

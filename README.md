@@ -37,8 +37,23 @@ O APK sai em `app/build/outputs/apk/release/`.
 
 Estrutura:
 
-- `data/` – banco de dados (tabelas, consultas) e importador do Hevy
-- `MainViewModel.kt` – toda a lógica (treinos, rotinas, timer, importar/exportar)
-- `ui/` – telas (treino, histórico, exercícios, estatísticas, rotinas)
+- `data/` – banco de dados (tabelas, consultas, migrações) e importador do Hevy
+- `repo/` – a lógica de cada assunto: treinos, exercícios, rotinas, plano do Trainer, backup
+- `stats/` – contas das estatísticas (o pesado é agregado direto no banco)
+- `MainViewModel.kt` – liga as telas aos repositórios
+- `ui/` – telas (treino, histórico, exercícios, estatísticas, rotinas, Trainer)
+
+## Testes
+
+```
+./gradlew testDebugUnitTest
+```
+
+Rodam no computador, sem celular (o banco usa o Robolectric): importação do Hevy, backup e reimportação,
+migrações do banco desde a primeira versão, repositórios, recordes, progressão do Trainer e estatísticas.
+
+A cada push, o GitHub Actions roda os testes, gera o APK (com R8, que deixa o app menor), instala esse APK
+num emulador Android e toca em tudo aleatoriamente por alguns minutos. Só publica na release **ultima**
+se nada disso falhar.
 
 A chave de assinatura `app/forja.keystore` fica no repositório de propósito: assim todo APK novo instala por cima do anterior sem perder dados. Serve só para uso pessoal; para publicar na Play Store seria preciso uma chave privada.

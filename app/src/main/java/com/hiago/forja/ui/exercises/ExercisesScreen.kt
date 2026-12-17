@@ -113,7 +113,7 @@ fun ExercisesScreen(vm: MainViewModel, openExercise: (Long) -> Unit) {
 @Composable
 fun ExerciseDetailScreen(vm: MainViewModel, exerciseId: Long, onBack: () -> Unit, openWorkout: (Long) -> Unit) {
     val exercise by remember(exerciseId) { vm.dao.exercise(exerciseId) }.collectAsStateWithLifecycle(null)
-    val allPoints by vm.setPoints.collectAsStateWithLifecycle()
+    val points by remember(exerciseId) { vm.dao.setPointsForExercise(exerciseId) }.collectAsStateWithLifecycle(emptyList())
     val exercises by vm.exercises.collectAsStateWithLifecycle()
     val e = exercise ?: return
 
@@ -122,7 +122,6 @@ fun ExerciseDetailScreen(vm: MainViewModel, exerciseId: Long, onBack: () -> Unit
     var merging by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    val points = allPoints.filter { it.exerciseId == e.id && !it.isWarmup }
     val sessions = points.groupBy { it.workoutId }.values.sortedBy { it.first().startTime }
     val bestWeight = points.maxOfOrNull { it.weightKg } ?: 0.0
     val best1rm = points.maxOfOrNull { e1rm(it.weightKg, it.reps) } ?: 0.0

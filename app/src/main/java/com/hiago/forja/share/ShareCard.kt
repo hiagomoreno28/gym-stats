@@ -15,7 +15,6 @@ import android.provider.MediaStore
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.core.content.FileProvider
-import com.hiago.forja.MainViewModel
 import com.hiago.forja.fmtDate
 import com.hiago.forja.fmtDuration
 import com.hiago.forja.fmtTime
@@ -44,7 +43,7 @@ object ShareCard {
     private fun fit(text: String, p: TextPaint, width: Float) =
         TextUtils.ellipsize(text, p, width, TextUtils.TruncateAt.END).toString()
 
-    fun render(r: MainViewModel.WorkoutReport, format: Format): Bitmap {
+    fun render(r: com.hiago.forja.repo.WorkoutReport, format: Format): Bitmap {
         val w = format.w.toFloat()
         val h = format.h.toFloat()
         val bmp = Bitmap.createBitmap(format.w, format.h, Bitmap.Config.ARGB_8888)
@@ -145,10 +144,10 @@ object ShareCard {
         return bmp
     }
 
-    private fun fileName(r: MainViewModel.WorkoutReport) = "forja_treino_${r.workout.id}.png"
+    private fun fileName(r: com.hiago.forja.repo.WorkoutReport) = "forja_treino_${r.workout.id}.png"
 
     /** Abre o compartilhamento do Android (WhatsApp, Instagram etc.). */
-    fun shareIntent(ctx: Context, bmp: Bitmap, r: MainViewModel.WorkoutReport): Intent {
+    fun shareIntent(ctx: Context, bmp: Bitmap, r: com.hiago.forja.repo.WorkoutReport): Intent {
         val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val file = File(dir, fileName(r))
@@ -165,7 +164,7 @@ object ShareCard {
     /** Salva na galeria (pasta Pictures/Forja). Só no Android 10+, que não pede permissão. */
     val canSave get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
-    fun saveToGallery(ctx: Context, bmp: Bitmap, r: MainViewModel.WorkoutReport): Boolean = runCatching {
+    fun saveToGallery(ctx: Context, bmp: Bitmap, r: com.hiago.forja.repo.WorkoutReport): Boolean = runCatching {
         if (!canSave) return false
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, fileName(r))

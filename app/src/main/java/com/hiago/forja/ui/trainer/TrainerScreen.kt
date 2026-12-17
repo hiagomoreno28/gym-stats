@@ -105,8 +105,9 @@ fun TrainerScreen(
     val days by vm.workoutDays.collectAsStateWithLifecycle()
     val routinesAll by vm.routines.collectAsStateWithLifecycle()
     val active by vm.activeWorkout.collectAsStateWithLifecycle()
-    val points by vm.setPoints.collectAsStateWithLifecycle()
-    val overview by produceState<MainViewModel.TrainerOverview?>(null, plan, days, routinesAll) {
+    val weekStartMs = weekStart(LocalDate.now()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val weekEx by remember(weekStartMs) { vm.exerciseStats(weekStartMs, Long.MAX_VALUE) }.collectAsStateWithLifecycle(emptyList())
+    val overview by produceState<com.hiago.forja.repo.TrainerOverview?>(null, plan, days, routinesAll) {
         value = plan?.let { vm.trainerOverview(it) }
     }
     var confirmEnd by remember { mutableStateOf(false) }
@@ -234,8 +235,7 @@ fun TrainerScreen(
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.size(8.dp))
-                    val ws = weekStart(LocalDate.now()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                    val doneWeek = points.filter { it.startTime >= ws && !it.isWarmup }.groupingBy { it.muscleGroup }.eachCount()
+                    val doneWeek = com.hiago.forja.stats.StatsCalc.setsByMuscle(weekEx)
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = BordaCard) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             o.plannedSets.entries.filter { it.key != "Cardio" && it.key != "Outros" }
@@ -298,7 +298,7 @@ private fun EmptyPlan(openGenerator: () -> Unit) {
 }
 
 @Composable
-private fun PlanCard(p: TrainerStore.Plan, o: MainViewModel.TrainerOverview?) {
+private fun PlanCard(p: TrainerStore.Plan, o: com.hiago.forja.repo.TrainerOverview?) {
     val week = (((System.currentTimeMillis() - p.startedAt) / WEEK_MS) + 1).toInt()
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = BordaCard) {
         Column(Modifier.padding(16.dp)) {
@@ -332,7 +332,7 @@ private fun PlanCard(p: TrainerStore.Plan, o: MainViewModel.TrainerOverview?) {
 }
 
 @Composable
-private fun SuggestionRow(e: MainViewModel.PlanExercise, onClick: () -> Unit) {
+private fun SuggestionRow(e: com.hiago.forja.repo.PlanExercise, onClick: () -> Unit) {
     val s = e.suggestion
     val (icon, color) = when (s.kind) {
         Progression.Kind.UP -> Icons.Default.ArrowUpward to Verde
@@ -395,7 +395,7 @@ private fun VolumeRow(group: String, planned: Int, done: Int) {
 }
 
 @Composable
-private fun ProgramDayCard(d: MainViewModel.PlanDay, isNext: Boolean, done: Boolean, onClick: () -> Unit) {
+private fun ProgramDayCard(d: com.hiago.forja.repo.PlanDay, isNext: Boolean, done: Boolean, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
