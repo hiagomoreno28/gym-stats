@@ -306,6 +306,15 @@ interface ForjaDao {
     )
     fun setPointsForExercise(exerciseId: Long): Flow<List<SetPoint>>
 
+    /** Todas as séries válidas (sem aquecimento) de treinos finalizados: recordes e estagnação. Leitura única. */
+    @Query(
+        "SELECT s.workoutId, w.startTime, w.endTime, s.exerciseId, e.name AS exerciseName, e.muscleGroup, " +
+            "s.weightKg, s.reps, s.isWarmup FROM workout_sets s " +
+            "JOIN workouts w ON w.id = s.workoutId JOIN exercises e ON e.id = s.exerciseId " +
+            "WHERE s.done = 1 AND s.isWarmup = 0 AND w.endTime IS NOT NULL ORDER BY w.startTime"
+    )
+    suspend fun workSetPointsOnce(): List<SetPoint>
+
     /** Séries feitas de um treino, com o nome do exercício (resumo do treino). */
     @Query(
         "SELECT s.*, e.name AS exerciseName, e.muscleGroup AS exerciseMuscle, e.restSeconds AS exerciseRest, " +

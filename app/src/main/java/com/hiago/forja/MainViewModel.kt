@@ -14,6 +14,9 @@ import com.hiago.forja.data.Workout
 import com.hiago.forja.data.WorkoutSet
 import com.hiago.forja.generator.RoutineGenerator
 import com.hiago.forja.goals.Goals
+import com.hiago.forja.stats.Progress
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.hiago.forja.backup.AutoBackup
 import com.hiago.forja.repo.BackupRepository
 import com.hiago.forja.repo.FullBackup
@@ -78,6 +81,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val workoutStats = dao.workoutStats().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val exerciseRecords = dao.exerciseRecords().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     fun exerciseStats(from: Long, to: Long): Flow<List<ExerciseStat>> = dao.exerciseStats(from, to)
+
+    /** Recordes com data, melhores marcas e exercícios estagnados. Calculado fora da thread da tela. */
+    data class ProgressOverview(
+        val events: List<Progress.PrEvent>,
+        val bests: List<Progress.Bests>,
+        val stalls: List<Progress.Stall>,
+    )
+
+    suspend fun progressOverview(now: Long = System.currentTimeMillis()): ProgressOverview {
+        val points = dao.workSetPointsOnce()
+        return withContext(Dispatchers.Default) {
+            ProgressOverview(Progress.recordEvents(points), Progress.bests(points), Progress.stalls(points, now))
+        }
+    }
 
     // ---------------- Timer de descanso ----------------
     // O timer de verdade fica em RestTimer (alarme do sistema + notificação); aqui só mostramos.

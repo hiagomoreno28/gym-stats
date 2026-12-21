@@ -156,7 +156,17 @@ fun ForjaNav() {
                     ExercisesScreen(vm, openExercise = { nav.navigate(Routes.exercise(it)) })
                 }
                 composable("stats") {
-                    StatsScreen(vm, openExercise = { nav.navigate(Routes.exercise(it)) }, openBody = { nav.navigate("body") })
+                    StatsScreen(
+                        vm, openExercise = { nav.navigate(Routes.exercise(it)) }, openBody = { nav.navigate("body") },
+                        openRecords = { nav.navigate("records") },
+                    )
+                }
+                composable("records") {
+                    com.hiago.forja.ui.stats.RecordsScreen(
+                        vm, onBack = { nav.popBackStack() },
+                        openExercise = { nav.navigate(Routes.exercise(it)) },
+                        openWorkout = { nav.navigate(Routes.workout(it)) },
+                    )
                 }
                 composable("trainer") {
                     com.hiago.forja.ui.trainer.TrainerScreen(

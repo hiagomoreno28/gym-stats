@@ -107,6 +107,7 @@ fun TrainerScreen(
     val active by vm.activeWorkout.collectAsStateWithLifecycle()
     val weekStartMs = weekStart(LocalDate.now()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
     val weekEx by remember(weekStartMs) { vm.exerciseStats(weekStartMs, Long.MAX_VALUE) }.collectAsStateWithLifecycle(emptyList())
+    val stalls by produceState(emptyList<com.hiago.forja.stats.Progress.Stall>(), days) { value = vm.progressOverview().stalls }
     val overview by produceState<com.hiago.forja.repo.TrainerOverview?>(null, plan, days, routinesAll) {
         value = plan?.let { vm.trainerOverview(it) }
     }
@@ -224,6 +225,21 @@ fun TrainerScreen(
                         )
                     }
                     items(o.nextExercises, key = { "s-${it.exerciseId}" }) { e -> SuggestionRow(e) { openExercise(e.exerciseId) } }
+                }
+                val planIds = o.days.flatMap { d -> d.items.map { it.exerciseId } }.toSet()
+                val planStalls = stalls.filter { it.exerciseId in planIds }
+                if (planStalls.isNotEmpty()) {
+                    item {
+                        SectionTitle("Estagnados")
+                        Text(
+                            "Exercícios do plano que não evoluem há pelo menos 3 treinos e 3 semanas.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.size(8.dp))
+                    }
+                    items(planStalls.take(3), key = { "st-${it.exerciseId}" }) { st ->
+                        com.hiago.forja.ui.exercises.StallCard(st, Modifier.padding(bottom = 4.dp)) { openExercise(st.exerciseId) }
+                    }
                 }
                 item { SectionTitle("Treinos do programa") }
                 items(o.days, key = { "d-${it.routine.id}" }) { d -> ProgramDayCard(d, isNext = d.routine.id == o.next?.id, done = d.routine.id in o.doneThisWeek) { openRoutine(d.routine.id) } }

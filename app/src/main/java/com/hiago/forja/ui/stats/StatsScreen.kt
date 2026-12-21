@@ -95,7 +95,7 @@ private val groupColors = mapOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatsScreen(vm: MainViewModel, openExercise: (Long) -> Unit, openBody: () -> Unit = {}) {
+fun StatsScreen(vm: MainViewModel, openExercise: (Long) -> Unit, openBody: () -> Unit = {}, openRecords: () -> Unit = {}) {
     val stats by vm.workoutStats.collectAsStateWithLifecycle()
     val records by vm.exerciseRecords.collectAsStateWithLifecycle()
     var weeks by rememberSaveable { mutableIntStateOf(12) }
@@ -243,6 +243,7 @@ fun StatsScreen(vm: MainViewModel, openExercise: (Long) -> Unit, openBody: () ->
                 SectionTitle("Treinos por semana")
                 BarChart(weekStarts.map { (workoutsByWeek[it] ?: 0).toDouble() }, labels, valueLabel = { it.toInt().toString() })
                 SectionTitle("Recordes por exercício")
+                TextButton(onClick = openRecords) { Text("Ver recordes com datas e exercícios estagnados") }
                 Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
                     Text("Exercício", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Carga", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
