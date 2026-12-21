@@ -14,11 +14,11 @@ class HevyCsvParseTest {
 
     private val hevy = """
         title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps,distance_km,duration_seconds,rpe
-        "Push","15 Dec 2026, 18:00","15 Dec 2026, 19:05","nota, com ""aspas""","Bench Press (Barbell)",,"",0,"warmup",40,10,,,
-        "Push","15 Dec 2026, 18:00","15 Dec 2026, 19:05","nota, com ""aspas""","Bench Press (Barbell)",,"",1,"normal",80,8,,,
-        "Push","15 Dec 2026, 18:00","15 Dec 2026, 19:05","nota, com ""aspas""","Lateral Raise",,"",0,"dropset",10.5,12,,,
+        "Push","15 Dec 2026, 18:00","15 Dec 2026, 19:05","nota, com QQaspasQQ","Bench Press (Barbell)",,"",0,"warmup",40,10,,,
+        "Push","15 Dec 2026, 18:00","15 Dec 2026, 19:05","nota, com QQaspasQQ","Bench Press (Barbell)",,"",1,"normal",80,8,,,
+        "Push","15 Dec 2026, 18:00","15 Dec 2026, 19:05","nota, com QQaspasQQ","Lateral Raise",,"",0,"dropset",10.5,12,,,
         "Pull","16 Dec 2026, 07:30","16 Dec 2026, 08:30","","Pull Up",,"",0,"failure",,9,,,
-    """.trimIndent()
+    """.trimIndent().replace("QQ", "\"\"") // "" dentro do campo = uma aspa
 
     @Test fun agrupaPorTreinoELeTudo() {
         val ws = HevyCsvImporter.parse(hevy, utc)
