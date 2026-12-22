@@ -19,6 +19,14 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      # O Robolectric baixa o Android dos testes direto do Maven Central, fora do cache do Gradle.
+      # Guardar aqui evita baixar de novo a cada build e falhar quando o Maven recusa por excesso de pedidos.
+      - name: Cache do Android usado nos testes
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
       - name: Testes automáticos
         run: ./gradlew testDebugUnitTest --no-daemon
       - name: Relatório dos testes
@@ -73,6 +81,27 @@ jobs:
           name: logcat
           path: logcat.txt
           if-no-files-found: ignore
+
+      - name: Fotos das demonstrações 3D
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telas
+          path: telas/
+          if-no-files-found: ignore
+
+      # As mesmas fotos, pequenas e em base64 no log, para quem só tem acesso ao log
+      - name: Fotos pequenas no log
+        if: always()
+        continue-on-error: true
+        run: |
+          [ -d telas ] || exit 0
+          command -v convert > /dev/null || { sudo apt-get update -q && sudo apt-get install -yq imagemagick; } > /dev/null
+          for f in telas/*.png; do
+            echo "FOTO $(basename "$f")"
+            convert "$f" -resize 480x -quality 72 jpg:- | base64 -w 4000
+            echo "FIM"
+          done
 
   publicar:
     needs: emulador

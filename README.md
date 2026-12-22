@@ -45,6 +45,20 @@ Estrutura:
 - `stats/` – contas das estatísticas (o pesado é agregado direto no banco)
 - `MainViewModel.kt` – liga as telas aos repositórios
 - `ui/` – telas (treino, histórico, exercícios, estatísticas, rotinas, Trainer)
+- `ui/demo/` – demonstração 3D dos exercícios (veja abaixo)
+
+### Demonstração 3D
+
+Cada exercício é mostrado por um corpo humano 3D desenhado na hora pela placa de vídeo do celular (OpenGL ES 3), com os
+músculos trabalhados em laranja. Não há vídeos nem imagens: o corpo é uma malha só (`app/src/main/assets/boneco.bin`).
+
+- `DemoLibrary.kt` escolhe o movimento pelo nome do exercício, em português ou inglês. Nome desconhecido mostra o corpo parado com o grupo muscular aceso.
+- `Demos.kt` tem os movimentos: diz onde ficam mãos, pés e quadril em cada momento, e quais músculos acendem.
+- `Props.kt` tem os equipamentos (barra, halteres, polia, bancos, máquinas).
+- `Skeleton.kt` calcula as juntas a partir das mãos e dos pés; `BodyRenderer.kt` desenha; `DemoEngine.kt` cuida da thread e do contexto OpenGL.
+- `tools/boneco/gerar.py` gera a malha (Python com numpy, scipy e bpy). Só é preciso rodar para mudar o corpo.
+
+O corpo parte da malha base e dos ajustes de forma do [MakeHuman / MPFB2](https://github.com/makehumancommunity/mpfb2), que são CC0 (domínio público).
 
 ## Testes
 
@@ -53,7 +67,7 @@ Estrutura:
 ```
 
 Rodam no computador, sem celular (o banco usa o Robolectric): importação do Hevy, backup e reimportação,
-migrações do banco desde a primeira versão, repositórios, recordes, progressão do Trainer e estatísticas.
+migrações do banco desde a primeira versão, repositórios, recordes, progressão do Trainer, estatísticas e as poses das demonstrações.
 
 A cada push, o GitHub Actions roda os testes, gera o APK (com R8, que deixa o app menor), instala esse APK
 num emulador Android e toca em tudo aleatoriamente por alguns minutos. Só publica na release **ultima**
