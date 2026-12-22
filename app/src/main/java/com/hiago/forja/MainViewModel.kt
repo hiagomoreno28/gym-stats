@@ -328,6 +328,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Goals.reload(ctx)
             TrainerStore.reload(ctx)
             RestTimer.reloadDefault(ctx)
+            // backup feito antes da tradução ainda tem nomes em inglês
+            forja.translateNames()
             "Backup restaurado: $s."
         }.getOrElse { "Erro ao restaurar: ${it.message}" }
         onResult(msg)

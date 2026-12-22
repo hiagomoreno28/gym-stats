@@ -25,7 +25,7 @@ object Progression {
     /** Degrau de carga: halteres e máquinas leves sobem menos. */
     private fun step(weight: Double, name: String): Double {
         val n = com.hiago.forja.data.MuscleGuess.normalize(name)
-        val light = listOf("lateral", "frontal", "rosca", "curl", "triceps", "crucifixo", "fly", "face pull", "panturrilha", "abdominal")
+        val light = listOf("lateral", "frontal", "rosca", "curl", "triceps", "crucifixo", "fly", "voador", "crossover", "face pull", "panturrilha", "abdominal")
             .any { n.contains(it) }
         return when {
             weight <= 0.0 -> 0.0
