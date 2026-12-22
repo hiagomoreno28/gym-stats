@@ -34,9 +34,12 @@ if [ $status -eq 0 ]; then
   tap "Exercícios" && sleep 12 && adb exec-out screencap -p > telas/1-lista.png
   tap "Abdominal" && sleep 5 && adb exec-out screencap -p > telas/2-exercicio.png
   sleep 1; adb exec-out screencap -p > telas/3-exercicio.png
-  adb shell input swipe 300 700 800 700 300; sleep 1
+  size=$(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+')
+  w=${size%x*}; h=${size#*x}
+  adb shell input swipe $((w * 25 / 100)) $((h * 40 / 100)) $((w * 85 / 100)) $((h * 40 / 100)) 400; sleep 1
   adb exec-out screencap -p > telas/4-girado.png
-  adb shell input keyevent BACK; sleep 1
+  adb shell input keyevent BACK; sleep 3
+  adb exec-out screencap -p > telas/5-lista.png
   if adb logcat -d | grep "DemoEngine"; then
     echo "A demonstração 3D deu erro."
     status=1

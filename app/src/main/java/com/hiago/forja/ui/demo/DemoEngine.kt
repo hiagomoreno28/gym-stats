@@ -60,7 +60,7 @@ object DemoEngine {
         var target: ThumbTarget? = null
     }
 
-    internal class ThumbTarget(val size: Int, val fbo: Int, val pixels: ByteBuffer)
+    internal class ThumbTarget(val size: Int, val ids: IntArray, val pixels: ByteBuffer)
 
     /** Uma animação na tela. */
     class Live internal constructor(private val texture: SurfaceTexture, private val width: Int, private val height: Int, private val demo: Demo) {
@@ -168,9 +168,11 @@ object DemoEngine {
         val target = gl.target?.takeIf { it.size == size } ?: thumbTarget(gl, size)
         val rig = demo.poseAt(THUMB_T)
         val body = solve(rig)
-        gl.renderer.draw(demo, body, buildScene(demo, body), demo.thumbFrame(), demo.yaw, size, size, target.fbo, rig.opensHands(), floor = false)
+        gl.renderer.draw(demo, body, buildScene(demo, body), demo.thumbFrame(), demo.yaw, size, size, target.ids[0], rig.opensHands(), floor = false)
         target.pixels.position(0)
         GLES30.glReadPixels(0, 0, size, size, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, target.pixels)
+        val error = GLES30.glGetError()
+        check(error == GLES30.GL_NO_ERROR) { "miniatura: erro $error" }
         target.pixels.position(0)
         val big = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         big.copyPixelsFromBuffer(target.pixels)
@@ -181,7 +183,11 @@ object DemoEngine {
     }
 
     private fun thumbTarget(gl: Gl, size: Int): ThumbTarget {
-        gl.target?.let { GLES30.glDeleteFramebuffers(1, intArrayOf(it.fbo), 0) }
+        gl.target?.let {
+            GLES30.glDeleteFramebuffers(1, it.ids, 0)
+            GLES30.glDeleteRenderbuffers(2, it.ids, 1)
+        }
+        gl.target = null
         val id = IntArray(3)
         GLES30.glGenFramebuffers(1, id, 0)
         GLES30.glGenRenderbuffers(2, id, 1)
@@ -193,9 +199,7 @@ object DemoEngine {
             GLES30.glFramebufferRenderbuffer(GLES30.GL_FRAMEBUFFER, at, GLES30.GL_RENDERBUFFER, id[i])
         }
         check(GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE) { "framebuffer da miniatura" }
-        // presos ao framebuffer, somem junto com ele
-        GLES30.glDeleteRenderbuffers(2, id, 1)
-        return ThumbTarget(size, id[0], ByteBuffer.allocateDirect(size * size * 4).order(ByteOrder.nativeOrder())).also { gl.target = it }
+        return ThumbTarget(size, id, ByteBuffer.allocateDirect(size * size * 4).order(ByteOrder.nativeOrder())).also { gl.target = it }
     }
 
     private fun setup() {
