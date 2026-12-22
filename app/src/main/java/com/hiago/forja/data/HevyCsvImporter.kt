@@ -42,8 +42,13 @@ class HevyCsvImporter(private val db: ForjaDatabase) {
                 val order = LinkedHashMap<String, Int>()
                 val newSets = pw.sets.map { ps ->
                     val exerciseId = known[ps.exercise] ?: (dao.exerciseByName(ps.exercise)?.id ?: run {
-                        newExercises++
-                        dao.insertExercise(Exercise(name = ps.exercise, muscleGroup = MuscleGuess.guess(ps.exercise), isCustom = true))
+                        // o Hevy exporta em inglês: entra com o nome em português, no exercício que já existir com ele
+                        val pt = ExerciseNames.find(ps.exercise)
+                        val name = pt?.name ?: ps.exercise
+                        dao.exerciseByName(name)?.id ?: run {
+                            newExercises++
+                            dao.insertExercise(Exercise(name = name, muscleGroup = pt?.group ?: MuscleGuess.guess(name), isCustom = true))
+                        }
                     }).also { known[ps.exercise] = it }
                     WorkoutSet(
                         workoutId = workoutId,

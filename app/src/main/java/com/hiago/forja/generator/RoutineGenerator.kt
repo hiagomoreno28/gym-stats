@@ -37,11 +37,11 @@ object RoutineGenerator {
     }
 
     enum class Injury(val label: String, val avoid: List<String>) {
-        SHOULDER("Ombro", listOf("desenvolvimento (barra)", "overhead press", "military", "militar", "paralela", " dip", "remada alta", "upright", "flexao pike", "pike")),
-        KNEE("Joelho", listOf("agachamento livre", "back squat", "agachamento frontal", "afundo", "lunge", "bulgaro", "cadeira extensora", "leg extension", "pendulo", "hack")),
-        LOWER_BACK("Lombar", listOf("levantamento terra", "deadlift", "remada curvada", "bent over", "agachamento livre", "back squat", "stiff", "good morning", "desenvolvimento (barra)")),
-        ELBOW("Cotovelo", listOf("triceps testa", "skull", "frances", "overhead triceps", "paralela", " dip", "diamante")),
-        WRIST("Punho", listOf("flexao de braco", "push up", "rosca direta", "barbell curl", "agachamento frontal", "front squat")),
+        SHOULDER("Ombro", listOf("desenvolvimento (barra)", "desenvolvimento (smith", "desenvolvimento em pe", "desenvolvimento sentado (barra", "desenvolvimento sentado (halter", "triceps no banco", "triceps no chao", "overhead press", "military", "militar", "paralela", " dip", "remada alta", "upright", "flexao pike", "pike")),
+        KNEE("Joelho", listOf("agachamento livre", "back squat", "agachamento frontal", "afundo", "passada", "lunge", "bulgaro", "cadeira extensora", "leg extension", "pendulo", "hack")),
+        LOWER_BACK("Lombar", listOf("levantamento terra", "deadlift", "remada curvada", "bent over", "agachamento livre", "back squat", "stiff", "bom dia", "good morning", "desenvolvimento (barra)")),
+        ELBOW("Cotovelo", listOf("triceps testa", "skull", "frances", "overhead triceps", "paralela", " dip", "triceps no banco", "triceps no chao", "diamante")),
+        WRIST("Punho", listOf("flexao de braco", "flexao declinada", "flexao diamante", "parada de mao", "push up", "rosca direta", "barbell curl", "agachamento frontal", "front squat")),
     }
 
     enum class Focus(val label: String, val patterns: List<Pattern>) {
@@ -77,12 +77,12 @@ object RoutineGenerator {
 
     /** Catálogo em ordem de preferência dentro de cada movimento. */
     val options: List<Option> = listOf(
-        o("Agachamento livre", Pattern.SQUAT, G, listOf("agachamento livre", "back squat", "squat (barbell)"), listOf("frontal", "front", "bulgaro", "goblet", "smith", "hack")),
-        o("Hack machine", Pattern.SQUAT, G, listOf("hack", "pendulo", "pendulum")),
+        o("Agachamento livre", Pattern.SQUAT, G, listOf("agachamento livre", "agachamento na caixa", "agachamento com pausa", "agachamento sumo (barra", "back squat", "squat (barbell)"), listOf("frontal", "front", "bulgaro", "goblet", "smith", "hack")),
+        o("Agachamento hack", Pattern.SQUAT, G, listOf("hack", "pendulo", "pendulum")),
         o("Agachamento goblet (halter)", Pattern.SQUAT, DB, listOf("goblet")),
         o("Agachamento (peso do corpo)", Pattern.SQUAT, setOf(Equip.BODY), listOf("agachamento (peso do corpo)", "air squat", "bodyweight squat")),
         o("Agachamento frontal", Pattern.SQUAT, G, listOf("agachamento frontal", "front squat")),
-        o("Leg press 45°", Pattern.LEG_PRESS, G, listOf("leg press", "leg 45")),
+        o("Leg press 45°", Pattern.LEG_PRESS, G, listOf("leg press", "leg 45"), listOf("panturrilha")),
         o("Agachamento búlgaro", Pattern.LEG_PRESS, ALL, listOf("bulgaro", "bulgarian")),
         o("Stiff", Pattern.HINGE, GD, listOf("stiff", "romanian", "rdl", "terra romeno")),
         o("Levantamento terra", Pattern.HINGE, G, listOf("levantamento terra", "deadlift"), listOf("romeno", "romanian", "stiff")),
@@ -93,7 +93,7 @@ object RoutineGenerator {
         o("Afundo (halteres)", Pattern.KNEE_EXT, setOf(Equip.DUMBBELLS, Equip.BODY), listOf("afundo", "lunge", "passada"), listOf("bulgaro")),
         o("Mesa flexora", Pattern.KNEE_FLEX, G, listOf("mesa flexora", "lying leg curl", "flexora deitad")),
         o("Cadeira flexora", Pattern.KNEE_FLEX, G, listOf("cadeira flexora", "seated leg curl", "flexora sentad")),
-        o("Stiff (halteres)", Pattern.KNEE_FLEX, setOf(Equip.DUMBBELLS), listOf("stiff", "romanian", "rdl")),
+        o("Stiff (halteres)", Pattern.KNEE_FLEX, setOf(Equip.DUMBBELLS), listOf("stiff", "terra romeno", "romanian", "rdl")),
         o("Ponte de glúteo unilateral", Pattern.KNEE_FLEX, setOf(Equip.BODY), listOf("ponte de gluteo unilateral", "single leg glute bridge")),
         o("Elevação pélvica", Pattern.GLUTE, ALL, listOf("elevacao pelvica", "hip thrust")),
         o("Cadeira abdutora", Pattern.GLUTE, G, listOf("abdutora", "abduc")),
@@ -109,7 +109,7 @@ object RoutineGenerator {
         o("Flexão declinada (pés elevados)", Pattern.INCLINE_PRESS, setOf(Equip.BODY), listOf("flexao declinada", "decline push")),
         o("Crucifixo (halteres)", Pattern.CHEST_FLY, DB, listOf("crucifixo (halter", "dumbbell fly", "chest fly (dumbbell)"), listOf("inverso", "reverse")),
         o("Crossover (polia)", Pattern.CHEST_FLY, G, listOf("crossover", "cross over", "cable fly")),
-        o("Peck deck", Pattern.CHEST_FLY, G, listOf("peck", "pec deck", "voador"), listOf("invert", "reverse")),
+        o("Voador (peck deck)", Pattern.CHEST_FLY, G, listOf("peck", "pec deck", "voador"), listOf("invert", "reverse")),
         o("Flexão de braço aberta", Pattern.CHEST_FLY, setOf(Equip.BODY), listOf("flexao de braco aberta", "wide push")),
 
         o("Puxada frontal (polia)", Pattern.VERT_PULL, G, listOf("puxada", "lat pulldown", "pulldown"), listOf("bracos estendidos", "straight arm")),
@@ -125,7 +125,7 @@ object RoutineGenerator {
         o("Desenvolvimento (barra)", Pattern.SHOULDER_PRESS, G, listOf("desenvolvimento", "overhead press", "military", "militar", "shoulder press"), listOf("halter", "dumbbell")),
         o("Flexão pike", Pattern.SHOULDER_PRESS, setOf(Equip.BODY), listOf("pike")),
         o("Elevação lateral (halteres)", Pattern.LATERAL, DB, listOf("elevacao lateral", "lateral raise"), listOf("polia", "cable", "maquina", "machine")),
-        o("Elevação lateral (polia)", Pattern.LATERAL, G, listOf("elevacao lateral (polia", "cable lateral", "lateral raise (cable)")),
+        o("Elevação lateral (polia)", Pattern.LATERAL, G, listOf("elevacao lateral (polia", "elevacao lateral unilateral (polia", "cable lateral", "lateral raise (cable)")),
         o("Elevação lateral (garrafa ou mochila)", Pattern.LATERAL, setOf(Equip.BODY), listOf("elevacao lateral (garrafa")),
         o("Face pull", Pattern.REAR_DELT, G, listOf("face pull")),
         o("Crucifixo inverso", Pattern.REAR_DELT, DB, listOf("crucifixo inverso", "reverse fly", "rear delt", "voador invertido")),
@@ -136,15 +136,15 @@ object RoutineGenerator {
         o("Rosca martelo", Pattern.BICEPS, DB, listOf("martelo", "hammer curl")),
         o("Rosca Scott", Pattern.BICEPS, G, listOf("scott", "preacher")),
         o("Rosca na polia", Pattern.BICEPS, G, listOf("rosca na polia", "cable curl")),
-        o("Chin-up (pegada supinada)", Pattern.BICEPS, setOf(Equip.BODY), listOf("chin-up (pegada", "chin up")),
+        o("Barra fixa supinada", Pattern.BICEPS, setOf(Equip.BODY), listOf("barra fixa supinada", "chin-up (pegada", "chin up")),
         o("Tríceps pulley (corda)", Pattern.TRICEPS, G, listOf("triceps pulley", "pushdown", "triceps corda", "rope")),
         o("Tríceps testa", Pattern.TRICEPS, G, listOf("triceps testa", "skull", "lying triceps")),
         o("Tríceps francês", Pattern.TRICEPS, DB, listOf("frances", "overhead triceps", "overhead extension")),
-        o("Paralelas (tríceps)", Pattern.TRICEPS, GB, listOf("paralela", " dip", "dips")),
+        o("Paralelas (tríceps)", Pattern.TRICEPS, GB, listOf("paralela", "triceps no banco", "triceps no chao", " dip", "dips")),
         o("Flexão diamante", Pattern.TRICEPS, setOf(Equip.BODY), listOf("diamante", "diamond")),
-        o("Abdominal crunch", Pattern.CORE, ALL, listOf("abdominal crunch", "crunch"), listOf("polia", "cable")),
+        o("Abdominal supra", Pattern.CORE, ALL, listOf("abdominal supra", "abdominal infra", "abdominal declinado", "abdominal bicicleta", "abdominal obliquo", "abdominal (maquina", "crunch"), listOf("polia", "cable")),
         o("Prancha", Pattern.CORE, ALL, listOf("prancha", "plank")),
-        o("Elevação de pernas", Pattern.CORE, ALL, listOf("elevacao de pernas", "leg raise", "knee raise")),
+        o("Elevação de pernas", Pattern.CORE, ALL, listOf("elevacao de pernas", "elevacao de joelhos", "leg raise", "knee raise")),
         o("Abdominal na polia", Pattern.CORE, G, listOf("abdominal na polia", "cable crunch")),
     )
 

@@ -1,11 +1,13 @@
 package com.hiago.forja
 
 import android.app.Application
+import com.hiago.forja.data.ExerciseNames
 import com.hiago.forja.data.ForjaDatabase
 import androidx.room.withTransaction
 import com.hiago.forja.data.MuscleGuess
 import com.hiago.forja.data.TextRepair
 import com.hiago.forja.data.Seed
+import com.hiago.forja.trainer.TrainerStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,6 +46,15 @@ class ForjaApp : Application() {
         }
     }
 
+    /** Nomes de exercícios do Hevy (em inglês) para o português, no catálogo e nos excluídos do Trainer. */
+    suspend fun translateNames() {
+        ExerciseNames.translateCatalog(db)
+        val plan = TrainerStore.plan.value ?: return
+        val input = plan.input ?: return
+        val excluded = ExerciseNames.translateExcluded(input.excluded)
+        if (excluded != input.excluded) TrainerStore.save(this, plan.copy(input = input.copy(excluded = excluded)))
+    }
+
     val db: ForjaDatabase by lazy { ForjaDatabase.create(this) }
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -51,7 +62,7 @@ class ForjaApp : Application() {
         super.onCreate()
         com.hiago.forja.timer.RestTimer.init(this)
         com.hiago.forja.goals.Goals.init(this)
-        com.hiago.forja.trainer.TrainerStore.init(this)
+        TrainerStore.init(this)
         com.hiago.forja.backup.AutoBackup.init(this)
         // mantém o widget da tela inicial em dia com o banco
         appScope.launch {
@@ -77,6 +88,11 @@ class ForjaApp : Application() {
             if (!prefs.getBoolean("texto_v1", false)) {
                 repairText()
                 prefs.edit().putBoolean("texto_v1", true).apply()
+            }
+            // Uma vez só: quem renomear um exercício de volta para o inglês depois disso fica com o nome que escolheu.
+            if (!prefs.getBoolean("nomes_pt_v1", false)) {
+                translateNames()
+                prefs.edit().putBoolean("nomes_pt_v1", true).apply()
             }
             // backup automático semanal, se a pessoa escolheu uma pasta
             com.hiago.forja.backup.AutoBackup.runIfDue(this@ForjaApp, db)

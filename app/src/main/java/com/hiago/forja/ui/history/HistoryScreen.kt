@@ -229,7 +229,7 @@ fun ImportExportScreen(vm: MainViewModel, onBack: () -> Unit) {
                     "2. Salve o arquivo .csv no celular (ou mande para você mesmo).\n" +
                     "3. Toque no botão abaixo e escolha o arquivo.\n\n" +
                     "Treinos que já foram importados antes são ignorados, então pode importar de novo sem duplicar. " +
-                    "Os exercícios do Hevy entram com o nome em inglês; depois você pode renomear ou juntar com os do app " +
+                    "Os exercícios do Hevy entram com o nome em português; depois você pode renomear ou juntar com os do app " +
                     "na aba Exercícios.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

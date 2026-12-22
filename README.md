@@ -21,7 +21,7 @@ No Forja: Histórico → ícone de backup e importação → Escolher arquivo CS
 - **Treino:** começar vazio ou a partir de uma rotina. Cargas e repetições vêm preenchidas com a última vez. Marque cada série como feita, e o timer de descanso dispara sozinho (vibra no fim). Toque no número da série para marcá-la como aquecimento (A).
 - **Rotinas:** lista de exercícios com número de séries. Qualquer treino do histórico pode virar rotina.
 - **Histórico:** todos os treinos, editáveis (corrigir carga, apagar série, adicionar exercício, renomear, excluir).
-- **Exercícios:** lista com busca e grupos musculares. Criar, renomear, excluir ou juntar dois exercícios (útil depois de importar do Hevy, que usa nomes em inglês).
+- **Exercícios:** lista com busca e grupos musculares. Criar, renomear, excluir ou juntar dois exercícios (útil depois de importar do Hevy). Os exercícios do Hevy entram já com o nome em português (tabela em `data/ExerciseNames.kt`).
 - **Estatísticas:** volume por semana, treinos por semana, sequência de semanas, séries por grupo muscular, recordes e 1RM estimado por exercício, com gráfico de evolução.
 - **Backup completo:** um arquivo JSON com tudo (treinos, exercícios com notas e descanso, rotinas, medições, metas, lembrete, plano do Trainer, descanso padrão). Restaurar troca o conteúdo do app pelo do arquivo.
 - **Backup automático:** escolha uma pasta (de preferência uma que sincronize com a nuvem) e o Forja grava um backup completo por semana, guardando os 8 mais recentes.
