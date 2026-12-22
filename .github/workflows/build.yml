@@ -74,6 +74,14 @@ jobs:
           path: logcat.txt
           if-no-files-found: ignore
 
+      - name: Fotos das demonstrações 3D
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telas
+          path: telas/
+          if-no-files-found: ignore
+
   publicar:
     needs: emulador
     if: github.event_name != 'pull_request'
