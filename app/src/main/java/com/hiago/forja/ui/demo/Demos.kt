@@ -1410,7 +1410,7 @@ internal object Demos {
             disc(c, b.chestFwd, 0.15f, 0.018f)
             disc(c, b.chestFwd, 0.05f, 0.022f, ACCENT, 0.4f)
         }) else emptyList()
-        return Demo("abdominal-$full-$oblique-$weighted-$touch", listOf(r(0f), r(1f)), if (oblique || touch == 2) setOf(OBLIQUES, ABS) else setOf(ABS), if (oblique) emptySet() else setOf(OBLIQUES), listOf(Gear.mat(-0.95f, 0.65f)) + g, 2600, yaw = 58f)
+        return Demo("abdominal-$full-$oblique-$weighted-$touch", listOf(r(0f), r(1f)), if (oblique || touch == 2) setOf(OBLIQUES, ABS) else setOf(ABS), if (oblique) emptySet() else setOf(OBLIQUES), listOf(Gear.mat(-0.95f, 0.65f)) + g, 2600, yaw = 80f)
     }
 
     fun declineCrunch(weighted: Boolean): Demo {
