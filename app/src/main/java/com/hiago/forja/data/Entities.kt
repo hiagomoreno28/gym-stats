@@ -141,5 +141,14 @@ data class SetPoint(
     val isWarmup: Boolean,
 )
 
+/** Totais de um treino finalizado (estatísticas). Volume e séries não contam aquecimento. */
+data class WorkoutStat(val workoutId: Long, val startTime: Long, val endTime: Long?, val volume: Double, val sets: Int)
+
+/** Uso de um exercício num período (estatísticas). */
+data class ExerciseStat(val exerciseId: Long, val name: String, val muscleGroup: String, val times: Int, val sets: Int)
+
+/** Melhores marcas de um exercício em todo o histórico. */
+data class ExerciseRecord(val exerciseId: Long, val name: String, val bestKg: Double, val best1rm: Double, val lastDate: Long)
+
 /** Quantas séries feitas cada exercício tem (para o gerador de rotinas preferir os seus). */
 data class ExerciseUsage(val id: Long, val n: Int)

@@ -18,33 +18,15 @@ class HevyCsvImporter(private val db: ForjaDatabase) {
 
     data class Result(val workouts: Int, val sets: Int, val skipped: Int, val newExercises: Int)
 
-    suspend fun import(input: InputStream): Result {
-        val text = input.bufferedReader(Charsets.UTF_8).use { it.readText() }.removePrefix("﻿")
-        val rows = parseCsv(text).filter { r -> r.any { it.isNotBlank() } }
-        require(rows.size >= 2) { "O arquivo está vazio." }
-        val header = rows.first().map { it.trim().lowercase() }
-        fun col(name: String) = header.indexOf(name)
-        val iTitle = col("title")
-        val iStart = col("start_time")
-        val iEnd = col("end_time")
-        val iDesc = col("description")
-        val iEx = col("exercise_title")
-        val iSetIdx = col("set_index")
-        val iType = col("set_type")
-        val iKg = col("weight_kg")
-        val iLbs = col("weight_lbs")
-        val iReps = col("reps")
-        require(iStart >= 0 && iEx >= 0) { "Não parece um CSV do Hevy (faltam as colunas start_time/exercise_title)." }
+    /** Uma série lida do CSV, antes de virar linha no banco. */
+    data class ParsedSet(val exercise: String, val setIndex: Int, val weightKg: Double, val reps: Int, val type: String)
 
-        fun List<String>.at(i: Int) = if (i in indices) TextRepair.fix(this[i].trim()) else ""
+    /** Um treino lido do CSV. Os exercícios ficam na ordem em que aparecem. */
+    data class ParsedWorkout(val title: String, val start: Long, val end: Long, val notes: String, val sets: List<ParsedSet>)
 
-        // Agrupa as linhas por treino (título + horário de início), mantendo a ordem.
-        val groups = LinkedHashMap<String, MutableList<List<String>>>()
-        for (r in rows.drop(1)) {
-            val key = r.at(iTitle) + "|" + r.at(iStart)
-            groups.getOrPut(key) { mutableListOf() }.add(r)
-        }
-
+    suspend fun import(input: InputStream, zone: ZoneId = ZoneId.systemDefault()): Result {
+        val text = input.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val parsed = parse(text, zone)
         val dao = db.dao()
         var workouts = 0
         var sets = 0
@@ -52,32 +34,92 @@ class HevyCsvImporter(private val db: ForjaDatabase) {
         var newExercises = 0
 
         db.withTransaction {
-            for ((_, lines) in groups) {
-                val first = lines.first()
-                val start = parseDate(first.at(iStart)) ?: continue
-                if (dao.countWorkoutsAt(start) > 0) { skipped++; continue }
-                val end = parseDate(first.at(iEnd)) ?: start
-                val workoutId = dao.insertWorkout(
-                    Workout(
-                        title = first.at(iTitle).ifBlank { "Treino" },
-                        startTime = start,
-                        endTime = maxOf(end, start),
-                        notes = first.at(iDesc),
-                    )
-                )
+            val known = HashMap<String, Long>()
+            for (pw in parsed) {
+                if (dao.countWorkoutsAt(pw.start) > 0) { skipped++; continue }
+                val workoutId = dao.insertWorkout(Workout(title = pw.title, startTime = pw.start, endTime = pw.end, notes = pw.notes))
                 workouts++
                 val order = LinkedHashMap<String, Int>()
-                val counters = HashMap<String, Int>()
-                val newSets = mutableListOf<WorkoutSet>()
-                for (r in lines) {
-                    val exName = r.at(iEx)
-                    if (exName.isBlank()) continue
-                    val existing = dao.exerciseByName(exName)
-                    val exerciseId = existing?.id ?: run {
+                val newSets = pw.sets.map { ps ->
+                    val exerciseId = known[ps.exercise] ?: (dao.exerciseByName(ps.exercise)?.id ?: run {
                         newExercises++
-                        dao.insertExercise(Exercise(name = exName, muscleGroup = MuscleGuess.guess(exName), isCustom = true))
-                    }
-                    val exOrder = order.getOrPut(exName) { order.size }
+                        dao.insertExercise(Exercise(name = ps.exercise, muscleGroup = MuscleGuess.guess(ps.exercise), isCustom = true))
+                    }).also { known[ps.exercise] = it }
+                    WorkoutSet(
+                        workoutId = workoutId,
+                        exerciseId = exerciseId,
+                        exerciseOrder = order.getOrPut(ps.exercise) { order.size },
+                        setIndex = ps.setIndex,
+                        weightKg = ps.weightKg,
+                        reps = ps.reps,
+                        isWarmup = ps.type == SetType.WARMUP,
+                        setType = ps.type,
+                        done = true,
+                    )
+                }
+                dao.insertSets(newSets)
+                sets += newSets.size
+            }
+        }
+        return Result(workouts, sets, skipped, newExercises)
+    }
+
+    companion object {
+        private val patterns = listOf(
+            "d MMM yyyy, HH:mm", "d MMM yyyy, H:mm", "dd MMM yyyy, HH:mm",
+            "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm:ss",
+            "dd/MM/yyyy HH:mm", "d/M/yyyy, HH:mm",
+        )
+        private val locales = listOf(Locale.ENGLISH, Locale("pt", "BR"))
+
+        fun parseDate(raw: String, zone: ZoneId = ZoneId.systemDefault()): Long? {
+            if (raw.isBlank()) return null
+            val s = raw.replace(".", "").trim()
+            runCatching { return OffsetDateTime.parse(raw).toInstant().toEpochMilli() }
+            for (loc in locales) for (p in patterns) {
+                val r = runCatching {
+                    LocalDateTime.parse(s, DateTimeFormatter.ofPattern(p, loc))
+                        .atZone(zone).toInstant().toEpochMilli()
+                }
+                if (r.isSuccess) return r.getOrNull()
+            }
+            return null
+        }
+
+        /** Lê o texto do CSV e agrupa as linhas por treino (título + horário de início), mantendo a ordem. */
+        fun parse(rawText: String, zone: ZoneId = ZoneId.systemDefault()): List<ParsedWorkout> {
+            val text = rawText.removePrefix("\uFEFF")
+            val rows = parseCsv(text).filter { r -> r.any { it.isNotBlank() } }
+            require(rows.size >= 2) { "O arquivo está vazio." }
+            val header = rows.first().map { it.trim().lowercase() }
+            fun col(name: String) = header.indexOf(name)
+            val iTitle = col("title")
+            val iStart = col("start_time")
+            val iEnd = col("end_time")
+            val iDesc = col("description")
+            val iEx = col("exercise_title")
+            val iSetIdx = col("set_index")
+            val iType = col("set_type")
+            val iKg = col("weight_kg")
+            val iLbs = col("weight_lbs")
+            val iReps = col("reps")
+            require(iStart >= 0 && iEx >= 0) { "Não parece um CSV do Hevy (faltam as colunas start_time/exercise_title)." }
+
+            fun List<String>.at(i: Int) = if (i in indices) TextRepair.fix(this[i].trim()) else ""
+
+            val groups = LinkedHashMap<String, MutableList<List<String>>>()
+            for (r in rows.drop(1)) {
+                groups.getOrPut(r.at(iTitle) + "|" + r.at(iStart)) { mutableListOf() }.add(r)
+            }
+
+            return groups.values.mapNotNull { lines ->
+                val first = lines.first()
+                val start = parseDate(first.at(iStart), zone) ?: return@mapNotNull null
+                val end = parseDate(first.at(iEnd), zone) ?: start
+                val counters = HashMap<String, Int>()
+                val sets = lines.mapNotNull { r ->
+                    val exName = r.at(iEx)
+                    if (exName.isBlank()) return@mapNotNull null
                     val idx = r.at(iSetIdx).toIntOrNull() ?: counters[exName] ?: 0
                     counters[exName] = idx + 1
                     val kg = r.at(iKg).toDoubleOrNull()
@@ -90,47 +132,12 @@ class HevyCsvImporter(private val db: ForjaDatabase) {
                         "dropset", "drop", "drop_set" -> SetType.DROP
                         else -> SetType.NORMAL
                     }
-                    newSets += WorkoutSet(
-                        workoutId = workoutId,
-                        exerciseId = exerciseId,
-                        exerciseOrder = exOrder,
-                        setIndex = idx,
-                        weightKg = kg,
-                        reps = reps,
-                        isWarmup = type == SetType.WARMUP,
-                        setType = type,
-                        done = true,
-                    )
+                    ParsedSet(exName, idx, kg, reps, type)
                 }
-                dao.insertSets(newSets)
-                sets += newSets.size
+                ParsedWorkout(first.at(iTitle).ifBlank { "Treino" }, start, maxOf(end, start), first.at(iDesc), sets)
             }
         }
-        return Result(workouts, sets, skipped, newExercises)
-    }
 
-    private val patterns = listOf(
-        "d MMM yyyy, HH:mm", "d MMM yyyy, H:mm", "dd MMM yyyy, HH:mm",
-        "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm:ss",
-        "dd/MM/yyyy HH:mm", "d/M/yyyy, HH:mm",
-    )
-    private val locales = listOf(Locale.ENGLISH, Locale("pt", "BR"))
-
-    private fun parseDate(raw: String): Long? {
-        if (raw.isBlank()) return null
-        val s = raw.replace(".", "").trim()
-        runCatching { return OffsetDateTime.parse(raw).toInstant().toEpochMilli() }
-        for (loc in locales) for (p in patterns) {
-            val r = runCatching {
-                LocalDateTime.parse(s, DateTimeFormatter.ofPattern(p, loc))
-                    .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            }
-            if (r.isSuccess) return r.getOrNull()
-        }
-        return null
-    }
-
-    companion object {
         /** Parser CSV simples com suporte a aspas e quebras de linha dentro de campos. */
         fun parseCsv(text: String): List<List<String>> {
             val rows = mutableListOf<List<String>>()

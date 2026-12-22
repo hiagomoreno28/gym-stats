@@ -57,6 +57,11 @@ object RestTimer {
         createChannels(ctx)
     }
 
+    /** Relê o descanso padrão salvo (depois de restaurar um backup). */
+    fun reloadDefault(ctx: Context) {
+        _defaultSeconds.value = prefs(ctx).getInt("default", 90)
+    }
+
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     // ---------------- treino ativo ----------------

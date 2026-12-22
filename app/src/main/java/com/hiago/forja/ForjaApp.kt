@@ -52,6 +52,7 @@ class ForjaApp : Application() {
         com.hiago.forja.timer.RestTimer.init(this)
         com.hiago.forja.goals.Goals.init(this)
         com.hiago.forja.trainer.TrainerStore.init(this)
+        com.hiago.forja.backup.AutoBackup.init(this)
         // mantém o widget da tela inicial em dia com o banco
         appScope.launch {
             val dao = db.dao()
@@ -77,6 +78,8 @@ class ForjaApp : Application() {
                 repairText()
                 prefs.edit().putBoolean("texto_v1", true).apply()
             }
+            // backup automático semanal, se a pessoa escolheu uma pasta
+            com.hiago.forja.backup.AutoBackup.runIfDue(this@ForjaApp, db)
         }
     }
 }

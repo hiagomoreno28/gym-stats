@@ -1,6 +1,14 @@
 package com.hiago.forja.ui.exercises
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Color
+import com.hiago.forja.fmtVolume
+import com.hiago.forja.stats.Progress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -113,7 +121,7 @@ fun ExercisesScreen(vm: MainViewModel, openExercise: (Long) -> Unit) {
 @Composable
 fun ExerciseDetailScreen(vm: MainViewModel, exerciseId: Long, onBack: () -> Unit, openWorkout: (Long) -> Unit) {
     val exercise by remember(exerciseId) { vm.dao.exercise(exerciseId) }.collectAsStateWithLifecycle(null)
-    val allPoints by vm.setPoints.collectAsStateWithLifecycle()
+    val points by remember(exerciseId) { vm.dao.setPointsForExercise(exerciseId) }.collectAsStateWithLifecycle(emptyList())
     val exercises by vm.exercises.collectAsStateWithLifecycle()
     val e = exercise ?: return
 
@@ -122,13 +130,16 @@ fun ExerciseDetailScreen(vm: MainViewModel, exerciseId: Long, onBack: () -> Unit
     var merging by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    val points = allPoints.filter { it.exerciseId == e.id && !it.isWarmup }
     val sessions = points.groupBy { it.workoutId }.values.sortedBy { it.first().startTime }
-    val bestWeight = points.maxOfOrNull { it.weightKg } ?: 0.0
-    val best1rm = points.maxOfOrNull { e1rm(it.weightKg, it.reps) } ?: 0.0
-    val bestSetVol = points.maxByOrNull { it.weightKg * it.reps }
-    val trend = sessions.takeLast(30).map { s -> s.maxOf { e1rm(it.weightKg, it.reps) } }
-    val trendDates = sessions.takeLast(30).map { it.first().startTime }
+    val progress = remember(points) { Progress.sessions(points) }
+    val bests = remember(points) { Progress.bests(points).firstOrNull() }
+    val stall = remember(progress) { Progress.stall(e.id, e.name, progress, System.currentTimeMillis()) }
+    var periodIdx by rememberSaveable { mutableIntStateOf(2) }
+    var metric by rememberSaveable { mutableStateOf(Progress.Metric.ONE_RM) }
+    val shown = remember(progress, periodIdx) {
+        val days = chartPeriods[periodIdx].second
+        if (days == null) progress else progress.filter { it.date >= System.currentTimeMillis() - days * Progress.DAY_MS }
+    }
 
     Scaffold(
         topBar = {
@@ -167,22 +178,64 @@ fun ExerciseDetailScreen(vm: MainViewModel, exerciseId: Long, onBack: () -> Unit
                     )
                 }
                 Spacer(Modifier.size(12.dp))
+                stall?.let {
+                    Spacer(Modifier.size(12.dp))
+                    StallCard(it)
+                }
+                Spacer(Modifier.size(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatTile("Maior carga", "${fmtKg(bestWeight)} kg", Modifier.weight(1f))
-                    StatTile("1RM estimado", "${fmtKg(Math.round(best1rm * 10) / 10.0)} kg", Modifier.weight(1f))
+                    StatTile("Maior carga", bests?.let { "${fmtKg(it.bestKg)} kg" } ?: "–", Modifier.weight(1f))
+                    StatTile("1RM estimado", bests?.let { "${fmtKg(Math.round(it.best1rm * 10) / 10.0)} kg" } ?: "–", Modifier.weight(1f))
+                }
+                bests?.let { b ->
+                    Row(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                        Text("em ${fmtDate(b.bestKgDate)}", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("em ${fmtDate(b.best1rmDate)}", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 Spacer(Modifier.size(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatTile("Melhor série", bestSetVol?.let { "${fmtKg(it.weightKg)} × ${it.reps}" } ?: "–", Modifier.weight(1f))
+                    StatTile("Melhor série", bests?.bestSetText ?: "–", Modifier.weight(1f))
                     StatTile("Treinos", sessions.size.toString(), Modifier.weight(1f))
                 }
-                SectionTitle("Evolução do 1RM estimado")
+                bests?.let { b ->
+                    Text(
+                        "em ${fmtDate(b.bestSetDate)}", Modifier.padding(top = 2.dp),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                SectionTitle("Evolução")
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Progress.Metric.entries.forEach { m ->
+                        FilterChip(selected = metric == m, onClick = { metric = m }, label = { Text(m.label) })
+                    }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    chartPeriods.forEachIndexed { i, (label, _) ->
+                        FilterChip(selected = periodIdx == i, onClick = { periodIdx = i }, label = { Text(label) })
+                    }
+                }
                 LineChart(
-                    values = trend,
-                    startLabel = trendDates.firstOrNull()?.let { fmtShort(it.toLocalDate()) } ?: "",
-                    endLabel = trendDates.lastOrNull()?.let { fmtShort(it.toLocalDate()) } ?: "",
-                    valueLabel = { "${fmtKg(Math.round(it * 10) / 10.0)} kg" },
+                    values = shown.map { with(Progress) { it.value(metric) } },
+                    startLabel = shown.firstOrNull()?.let { fmtShort(it.date.toLocalDate()) } ?: "",
+                    endLabel = shown.lastOrNull()?.let { fmtShort(it.date.toLocalDate()) } ?: "",
+                    valueLabel = { if (metric == Progress.Metric.VOLUME) fmtVolume(it) else "${fmtKg(Math.round(it * 10) / 10.0)} kg" },
                 )
+                if (shown.size >= 2) {
+                    val first = with(Progress) { shown.first().value(metric) }
+                    val last = with(Progress) { shown.last().value(metric) }
+                    val pct = if (first > 0) (last - first) / first * 100 else 0.0
+                    Text(
+                        when {
+                            pct > 0.5 -> "Subiu ${"%.0f".format(pct)}% no período (${shown.size} treinos)."
+                            pct < -0.5 -> "Caiu ${"%.0f".format(-pct)}% no período (${shown.size} treinos)."
+                            else -> "Estável no período (${shown.size} treinos)."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 SectionTitle("Histórico")
                 if (sessions.isEmpty()) Text("Ainda sem séries registradas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -221,10 +274,35 @@ fun ExerciseDetailScreen(vm: MainViewModel, exerciseId: Long, onBack: () -> Unit
     )
     if (confirmDelete) ConfirmDialog(
         title = "Excluir ${e.name}?",
-        text = "Todas as séries deste exercício em todos os treinos também serão apagadas. Se quiser manter o histórico, use \"Juntar com outro exercício\".",
+        text = "Todas as séries deste exercício em todos os treinos também serão apagadas (dá para desfazer logo em seguida). Se quiser manter o histórico, use \"Juntar com outro exercício\".",
         confirm = "Excluir",
         onDismiss = { confirmDelete = false },
         onConfirm = { vm.deleteExercise(e, onBack) },
     )
 }
 
+/** Períodos do gráfico de evolução: rótulo e dias (null = tudo). */
+private val chartPeriods = listOf("3 meses" to 90L, "6 meses" to 180L, "1 ano" to 365L, "Tudo" to null)
+
+/** Aviso de exercício estagnado, com a sugestão do que fazer. */
+@Composable
+fun StallCard(s: Progress.Stall, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    Card(
+        modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it },
+        colors = CardDefaults.cardColors(containerColor = Color(0x26FFC23D)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x66FFC23D)),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(
+                if (onClick != null) "${s.exerciseName}: estagnado" else "Estagnado",
+                fontWeight = FontWeight.Bold, color = Color(0xFFFFC23D),
+            )
+            Text(
+                "${s.sessionsSince} treinos e ${s.weeks} semanas sem passar do 1RM de ${fmtKg(Math.round(s.best1rm * 10) / 10.0)} kg (${fmtDate(s.sinceDate)}).",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.size(4.dp))
+            Text(s.tip, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}

@@ -49,6 +49,13 @@ object Goals {
         if (_settings.value.reminder) schedule(ctx)
     }
 
+    /** Relê os ajustes salvos (depois de restaurar um backup). */
+    fun reload(ctx: Context) {
+        loaded = false
+        init(ctx)
+        if (!_settings.value.reminder) cancel(ctx)
+    }
+
     fun update(ctx: Context, s: Settings) {
         init(ctx)
         val clean = s.copy(target = s.target.coerceIn(1, 7))

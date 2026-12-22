@@ -37,6 +37,12 @@ object TrainerStore {
         )
     }
 
+    /** Relê o plano salvo (depois de restaurar um backup). */
+    fun reload(ctx: Context) {
+        loaded = false
+        init(ctx)
+    }
+
     fun save(ctx: Context, plan: Plan?) {
         init(ctx)
         _plan.value = plan
