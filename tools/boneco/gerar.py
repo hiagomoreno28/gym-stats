@@ -1,4 +1,5 @@
-"""Gera app/src/main/assets/boneco.bin: corpo atlético com pele (pesos), músculos pintados e mão aberta/fechada.
+"""Gera app/src/main/assets/boneco.bin: corpo atlético com esqueleto (pesos), músculos desenhados fibra por fibra em
+textura (musculos.py), cabelo, tênis e mão aberta/fechada.
 
 Uso: python3 gerar.py <pasta mpfb2> [saida.bin]
 A pasta mpfb2 é a de assets do MakeHuman/MPFB2 (CC0), que vem por exemplo dentro do pacote PyPI "anny" 0.6.2
@@ -6,7 +7,8 @@ A pasta mpfb2 é a de assets do MakeHuman/MPFB2 (CC0), que vem por exemplo dentr
 """
 import gzip, struct, sys, os
 import numpy as np
-from corpo import Fonte, N, vizinhos, normais
+from corpo import Fonte, N, vizinhos, normais, subdivide
+from musculos import GRUPOS, MUSCULOS, Lugares, fibras, avalia
 
 pasta = sys.argv[1]
 saida = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../app/src/main/assets/boneco.bin")
@@ -21,14 +23,14 @@ def rot(eixo, ang):
 # ---------- forma ----------
 f = Fonte(pasta)
 for r in ("caucasian", "african", "asian"): f.alvo(f"macrodetails/{r}-male-young", 1 / 3)
-M = 1.0
+M = 0.80
 f.alvo("macrodetails/universal-male-young-maxmuscle-averageweight", M)
 f.alvo("macrodetails/universal-male-young-averagemuscle-averageweight", 1 - M)
 f.alvo("macrodetails/proportions/male-young-maxmuscle-averageweight-idealproportions", 0.8)
-f.alvo("torso/torso-vshape-incr", 0.5)
-f.alvo("torso/torso-muscle-pectoral-incr", 0.5)
-f.alvo("torso/torso-muscle-dorsi-incr", 0.4)
-f.alvo("stomach/stomach-tone-incr", 0.6)
+f.alvo("torso/torso-vshape-incr", 0.10)
+f.alvo("torso/torso-muscle-pectoral-incr", 0.35)
+f.alvo("torso/torso-muscle-dorsi-incr", 0.15)
+f.alvo("stomach/stomach-tone-incr", 0.8)
 chao = f.v[:N, 1].min()
 f.v = (f.v - [0, chao, 0]) * 0.1           # metros, pés no y = 0
 J = lambda n: f.junta("joint-" + n)
@@ -72,81 +74,21 @@ def suave_fixo(v, livre, n):
     v = v.copy()
     for _ in range(n): v[livre] = (A @ v)[livre]
     return v
-umb = [i for i in np.where((np.abs(v[:, 0]) < 0.01) & (np.abs(v[:, 1] - 1.04) < 0.05) & (v[:, 2] > 0.05))[0]]
-v = apaga(v, v[umb].mean(0), 0.030, 80)
 for s in (1, -1):
     q = np.where((v[:, 0] * s > 0.06) & (v[:, 0] * s < 0.15) & (np.abs(v[:, 1] - 1.255) < 0.045))[0]
     v = apaga(v, v[q[np.argmax(v[q, 2])]], 0.028, 60)
 
-# cabeça de manequim: envelope liso visto do centro do crânio (sem olhos, boca e orelhas)
-over = np.zeros((N, 3)); over_m = np.zeros(N)
-def indices(pref):
-    q = set()
-    base = os.path.join(pasta, "targets", pref)
-    for a in os.listdir(base):
-        if a.endswith(".target.gz"):
-            for l in gzip.open(os.path.join(base, a), "rt"):
-                t = l.split()
-                if len(t) == 4 and t[0] != "#" and int(t[0]) < N and max(abs(float(x)) for x in t[1:]) > 0.12: q.add(int(t[0]))
-    return np.array(sorted(q))
-orelha = np.zeros(N, bool); orelha[indices("ears")] = True
-cc = np.array([0, J("l-eye")[1] + 0.015, j["cabeca"][2] + 0.015])
-qh = np.where(cab > 0.02)[0]
-D = v[qh] - cc; R0 = np.linalg.norm(D, axis=1); D = D / R0[:, None]
-fonte = ~orelha[qh] & (cab[qh] > 0.6)
-# descarta o que está atrás de outra superfície (dentro da boca, órbita dos olhos)
-cs = D @ D[fonte].T
-Rm = np.where(cs > np.cos(np.radians(7)), R0[fonte][None], 0).max(1)
-bom = fonte & (R0 > Rm * 0.93)
-def envelope(d):
-    w = np.exp((d @ D[bom].T - 1) / (np.radians(9) ** 2 / 2)) + 1e-30
-    return (w * R0[bom][None]).sum(1) / w.sum(1)
-def envelope_normal(d):
-    t1 = np.cross(d, [0.3, 0.9, 0.31]); t1 /= np.linalg.norm(t1, axis=1, keepdims=True); t2 = np.cross(d, t1); h = 0.03
-    p = lambda a, b: (lambda q: q / np.linalg.norm(q, axis=1, keepdims=True))(d + h * a * t1 + h * b * t2)
-    P_ = lambda a, b: p(a, b) * envelope(p(a, b))[:, None]
-    n = np.cross(P_(1, 0) - P_(-1, 0), P_(0, 1) - P_(0, -1)); n /= np.linalg.norm(n, axis=1, keepdims=True)
-    return n * np.sign((n * d).sum(1, keepdims=True))
-k = ss(0.55, 0.92, cab[qh]) * ss(-0.93, -0.80, D[:, 1])
-k = np.where(orelha[qh], np.maximum(k, ss(-0.75, -0.6, D[:, 1])), k)
-v[qh] = v[qh] * (1 - k[:, None]) + (cc + D * (envelope(D) * np.where(bom | (R0 > Rm * 0.93), 1, 0.99))[:, None]) * k[:, None]
-over[qh] = envelope_normal(D); over_m[qh] = k
 
 frente = ss(0.0, 0.05, v[:, 2]) * ss(0.02, 0.0, np.abs(v[:, 0]) - 0.05) * ss(0.80, 0.84, v[:, 1]) * ss(1.0, 0.95, v[:, 1])
 m = suave(frente, 4)[:, None]; v = v * (1 - m) + suave(v, 60) * m
 Y = v[:, 1]
 n0, _ = normais(v, quads)
-tenis = ss(0.105, 0.085, Y) * (pe > 0.2)
-from scipy.spatial import ConvexHull
-n1, _ = normais(v, quads)
-for l, s in (("l", 1), ("r", -1)):
-    q = np.where((v[:, 0] * s > 0) & (Y < 0.115) & (pe > 0.2))[0]
-    baixo_ = q[Y[q] < 0.075]
-    casco = ConvexHull(v[baixo_]).equations
-    calc = v[baixo_][np.argmin(v[baixo_][:, 2])]; pta = v[baixo_][np.argmax(v[baixo_][:, 2])]
-    e0 = np.array([calc[0], 0.03, calc[2] + 0.035]); e1 = np.array([j["bola" + l][0], 0.02, pta[2] - 0.04])
-    t = np.clip((v[q] - e0) @ (e1 - e0) / (e1 - e0).dot(e1 - e0), 0, 1); c = e0 + t[:, None] * (e1 - e0)
-    d = v[q] - c; d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6)
-    def casco_em(d, c):
-        ang = d @ casco[:, :3].T; dist = np.where(ang > 1e-6, -(c @ casco[:, :3].T + casco[:, 3]) / np.maximum(ang, 1e-6), 9)
-        r = dist.min(1); w = np.exp(-(dist - r[:, None]) / 0.006) * (ang > 1e-6)
-        n = w @ casco[:, :3]; return r, n / np.linalg.norm(n, axis=1, keepdims=True), (w * np.minimum(dist, 1)).sum(1) / w.sum(1)
-    r, n, rs = casco_em(d, c)
-    k = ss(0.098, 0.070, Y[q])
-    p = c + d * (rs[:, None] + 0.002) + n * 0.006
-    p[:, 1] = np.maximum(p[:, 1], -0.012)
-    v[q] = v[q] * (1 - k[:, None]) + p * k[:, None]
-    n[p[:, 1] <= -0.0119] = [0, -1, 0]
-    over[q] = n; over_m[q] = k
-n1, _ = normais(v, quads)
-v += n1 * (0.004 * tenis * (1 - over_m))[:, None]
-
 # short justo
 coxa = W["thigh_l"] + W["thigh_r"]
 sL = (j["qual"][1] - Y) / 0.42
-barra = 0.36
+barra = 0.20
 short = np.where((mao + W["lowerarm_l"] + W["lowerarm_r"] + W["upperarm_l"] + W["upperarm_r"] > 0.3) | (np.abs(v[:, 0]) > 0.30), 0, ss(1.02, 1.0, Y) * ss(barra + 0.012, barra - 0.012, sL))
-v += n1 * (0.006 * short)[:, None]
+n1, _ = normais(v, quads); v += n1 * (0.004 * suave(short.astype(float), 1))[:, None]
 
 # ---------- mãos: aberta e fechada ----------
 aberta = v.copy(); punho = v.copy()
@@ -188,7 +130,6 @@ for l in "lr": OSSOS += [x + l for x in ("clav", "bracoA", "bracoM", "bracoB", "
 B = {o: np.zeros(N) for o in OSSOS}
 B["pelvis"] += W["pelvis"] + W["Root"]
 B["esp1"] += W["spine_01"]; B["esp2"] += W["spine_02"]; B["esp3"] += W["spine_03"]; B["pescoco"] += W["neck_01"]; B["cabeca"] += W["head"]
-def corrige(n): n = n * (1 - over_m[:, None]) + over * over_m[:, None]; return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
 def ao_longo(a, b): d = b - a; return np.clip((v - a) @ d / d.dot(d), 0, 1)
 for l in "lr":
     B["clav" + l] += W["clavicle_" + l]
@@ -203,103 +144,183 @@ for l in "lr":
 P = np.stack([B[o] for o in OSSOS], 1)
 P /= P.sum(1, keepdims=True)
 
-# ---------- músculos ----------
-nrm, tri = normais(punho, quads); nrm = corrige(nrm)
-nl, _ = normais(suave(v, 8), quads)
-x, z = np.abs(v[:, 0]), v[:, 2]
-nx, ny, nz = nl[:, 0] * np.sign(v[:, 0]), nl[:, 1], nl[:, 2]
-tronco = P[:, :4].sum(1) + W["clavicle_l"] + W["clavicle_r"]
-M = {}
-braco = W["upperarm_l"] + W["upperarm_r"]; ante = W["lowerarm_l"] + W["lowerarm_r"]; canela = W["calf_l"] + W["calf_r"]
-dobra = np.zeros(N); sb = np.zeros(N); sa = np.zeros(N); sc = np.zeros(N); sp_ = np.zeros(N); cf = np.zeros(N); cl = np.zeros(N); pf = np.zeros(N)
-lat = np.zeros(N)
-for l, s in (("l", 1), ("r", -1)):
-    lado = v[:, 0] * s > 0
-    O, C, H = j["omb" + l], j["cot" + l], j["pul" + l]
-    d = unit(C - O); e = unit(H - C); b = unit(e - d * e.dot(d))
-    s_ = (v - O) @ d / np.linalg.norm(C - O); r = v - O - ((v - O) @ d)[:, None] * d
-    r /= np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-6)
-    sb[lado] = s_[lado]; dobra[lado] = (r @ b)[lado]; lat[lado] = (r @ (np.cross(d, b) * (1 if np.cross(d, b)[0] * s > 0 else -1)))[lado]
-    d = unit(H - C); sa[lado] = ((v - C) @ d / np.linalg.norm(H - C))[lado]
-    Q, K, T = j["qua" + l], j["joe" + l], j["tor" + l]
-    d = unit(K - Q); s_ = (v - Q) @ d / np.linalg.norm(K - Q); r = v - Q - ((v - Q) @ d)[:, None] * d
-    r /= np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-6)
-    sc[lado] = s_[lado]; cf[lado] = r[lado, 2]; cl[lado] = r[lado, 0] * s
-    d = unit(T - K); s_ = (v - K) @ d / np.linalg.norm(T - K); r = v - K - ((v - K) @ d)[:, None] * d
-    r /= np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-6)
-    sp_[lado] = s_[lado]; pf[lado] = r[lado, 2]
-ombro_y = j["ombl"][1]; ox = j["ombl"][0]
-cima = braco + tronco
-q_y = j["quadril"][1]
-nao_braco = ss(0.75, 0.35, braco)
-# deltoide: capa do ombro que afina até o meio do braço
-limite = 0.52 - 0.22 * np.abs(dobra)
-capa = ss(limite + 0.05, limite - 0.05, sb) * ss(ox - 0.055, ox - 0.025, x) * ss(ombro_y - 0.10, ombro_y - 0.06, Y + 0.25 * np.clip(x - ox, 0, 1)) * ss(-0.75, -0.35, lat + ny * 0.4) * (cima > 0.5) * ss(0.12, 0.3, braco + ss(ox - 0.03, ox, x))
-M["deltFrente"] = capa * ss(-0.05, 0.25, dobra)
-M["deltLado"] = capa * ss(0.75, 0.45, np.abs(dobra))
-M["deltTras"] = capa * ss(0.05, -0.25, dobra)
-M["biceps"] = (braco + ante * 0.6 > 0.45) * ss(0.30, 0.42, sb + 0.10 * dobra) * ss(1.0, 0.90, sb) * ss(0.0, 0.3, dobra)
-M["triceps"] = (braco > 0.4) * ss(0.24, 0.36, sb) * ss(0.95, 0.84, sb) * ss(0.05, -0.2, dobra)
-M["antebraco"] = (ante > 0.5) * ss(0.02, 0.12, sa) * ss(0.85, 0.65, sa)
-baixo = ombro_y - 0.175 + 0.55 * np.clip(x - 0.10, 0, 1)
-M["peito"] = nao_braco * (tronco > 0.3) * ss(0.05, 0.3, nz) * ss(baixo - 0.012, baixo + 0.012, Y) * ss(ombro_y + 0.045, ombro_y + 0.015, Y + 0.10 * x) * ss(0.002, 0.010, x) * ss(ox - 0.005, ox - 0.035, x)
-M["abdomen"] = (tronco > 0.5) * ss(0.35, 0.6, nz) * ss(q_y - 0.015, q_y + 0.02, Y) * ss(ombro_y - 0.175, ombro_y - 0.195, Y + 0.35 * x) * ss(0.082, 0.068, x)
-M["obliquos"] = (tronco > 0.5) * ss(-0.25, 0.0, nz) * ss(q_y + 0.03, q_y + 0.07, Y - 0.2 * x) * ss(ombro_y - 0.20, ombro_y - 0.23, Y) * ss(0.075, 0.09, x)
-M["dorsal"] = nao_braco * (tronco > 0.4) * ss(0.30, 0.05, nz) * ss(q_y + 0.11, q_y + 0.16, Y + 0.45 * np.clip(x - 0.03, 0, 1)) * ss(ombro_y - 0.045, ombro_y - 0.075, Y - 0.12 * x) * ss(0.012, 0.03, x) * ss(-0.02, 0.02, 0.055 - z)
-larg = np.interp(Y, [ombro_y - 0.22, ombro_y - 0.05, ombro_y + 0.02, ombro_y + 0.06, ombro_y + 0.12], [0.004, 0.075, 0.16, 0.10, 0.045])
-M["trapezio"] = nao_braco * (cab < 0.4) * ss(0.35, -0.05, nz - 0.5 * ny) * ss(larg + 0.012, larg - 0.012, x) * ss(ombro_y - 0.21, ombro_y - 0.17, Y) * ss(ombro_y + 0.15, ombro_y + 0.11, Y)
-M["lombar"] = (tronco > 0.5) * ss(-0.2, -0.5, nz) * ss(q_y + 0.045, q_y + 0.075, Y) * ss(q_y + 0.23, q_y + 0.18, Y) * ss(0.065, 0.045, x)
-M["gluteo"] = ((tronco + coxa) > 0.5) * (mao + ante < 0.2) * ss(0.12, -0.2, nz) * ss(q_y - 0.115, q_y - 0.075, Y) * ss(q_y + 0.10, q_y + 0.06, Y) * ss(0.002, 0.010, x)
-M["quadriceps"] = (coxa + canela * 0.7 > 0.4) * ss(0.12, 0.22, sc + 0.12 * (1 - cl)) * ss(1.0, 0.90, sc) * ss(-0.12, 0.15, cf + 0.25 * cl) * ss(-1.0, -0.62, cl)
-M["posterior"] = (coxa + canela * 0.5 > 0.4) * ss(0.20, 0.30, sc) * ss(1.02, 0.90, sc) * ss(0.0, -0.25, cf)
-M["adutor"] = (coxa > 0.3) * ss(-0.35, -0.65, cl) * ss(0.02, 0.12, sc) * ss(0.72, 0.52, sc)
-M["abdutor"] = ((coxa + tronco) > 0.5) * (mao + ante < 0.2) * ss(0.45, 0.75, nx) * ss(q_y - 0.08, q_y - 0.03, Y) * ss(q_y + 0.10, q_y + 0.065, Y) * ss(0.75, 0.5, nz)
-M["panturrilha"] = (canela > 0.4) * ss(0.02, 0.12, sp_) * ss(0.66, 0.48, sp_) * ss(0.25, -0.1, pf)
-MUSC = list(M)
-Mm = np.stack([np.clip(suave(M[k].astype(float), 1), 0, 1) for k in MUSC], 1)
 
-# ---------- sombra dos sulcos (oclusão + cavidade) ----------
-import bpy  # só para lançar raios (pip install bpy)
+# ---------- sombra dos sulcos (oclusão) ----------
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 bvh = BVHTree.FromPolygons([tuple(p) for p in aberta], [tuple(q) for q in quads])
 rng = np.random.default_rng(1)
-dirs = rng.normal(size=(48, 3)); dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
-na, _ = normais(aberta, quads); na = corrige(na)
-ao = np.zeros(N)
+dirs = rng.normal(size=(64, 3)); dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
+na, _ = normais(aberta, quads); ao = np.zeros(N)
 for i in range(N):
     o = Vector(aberta[i] + na[i] * 0.002); t = c = 0
     for d in dirs:
         k = d.dot(na[i])
         if k <= 0.05: continue
         t += k
-        if bvh.ray_cast(o, Vector(d), 0.25)[0] is None: c += k
+        if bvh.ray_cast(o, Vector(d), 0.16)[0] is None: c += k
     ao[i] = c / t
-ao = suave(ao, 1); ao = np.where((cab > 0.5) & (v[:, 1] > cc[1] - 0.08), 1, ao); ao = np.where(tenis > 0.5, 0.95, ao)
-rel = ((v - suave(v, 12)) * nrm).sum(1); cav = np.clip(1 + rel * 90 * alvo * (over_m < 0.5), 0.55, 1.15)
-sombra = np.clip((0.35 + 0.65 * ao) * cav, 0, 1)
+ao = 0.30 + 0.70 * suave(ao, 1)
+
+# ---------- músculos ----------
+bracoW = sum(W[k + "_" + l] for k in ("upperarm", "lowerarm", "hand") for l in "lr"); pernaW = W["thigh_l"] + W["calf_l"] + W["foot_l"]
+fb = fibras(Lugares(aberta, quads, j, bracoW, pernaW, quadro["l"][2], quadro["l"][1]))
+
+# ---------- cabelo curto: contorno e espessura ao redor da cabeça ----------
+orelha = np.zeros(N, bool); base = os.path.join(pasta, "targets", "ears")
+for a in os.listdir(base):
+    if a.endswith(".target.gz"):
+        for l in gzip.open(os.path.join(base, a), "rt"):
+            t = l.split()
+            if len(t) == 4 and t[0] != "#" and int(t[0]) < N and max(abs(float(x)) for x in t[1:]) > 0.12: orelha[int(t[0])] = True
+olho_y = J("l-eye")[1]; cz = j["cabeca"][2] + 0.01
+def cabelo(p):
+    """distância até a linha do cabelo (m, positivo dentro) e altura relativa (0 nas laterais raspadas, 1 no topo)"""
+    az = np.degrees(np.arctan2(np.abs(p[:, 0]), p[:, 2] - cz))
+    linha = olho_y + np.interp(az, [0, 25, 42, 52, 62, 74, 84, 92, 104, 120, 150, 180], [.070, .068, .056, .034, .012, -.012, -.014, .010, .004, -.030, -.046, -.048])
+    return p[:, 1] - linha, ss(olho_y + 0.018, olho_y + 0.062, p[:, 1])
+h_, topo = cabelo(aberta); so = (cab > 0.5) & (suave(orelha.astype(float), 1) < 0.35)
+esp = so * ss(-0.002, 0.014, h_) * (0.0025 + 0.0095 * topo)
+esp = suave(esp, 2)
+for q in (aberta, punho): q += na * esp[:, None]
+
+# ---------- malha final: subdividida, sem o pé (o tênis entra no lugar) ----------
+f.uvq = [list(q) for q in f.uvq]
+import scipy.sparse as sp
+from scipy.sparse.csgraph import connected_components
+U0 = np.array(f.uvq); Q0 = np.array(quads); nuv = len(f.vt)
+_, ilha = connected_components(sp.csr_matrix((np.ones(3 * len(U0)), (np.repeat(U0[:, 0], 3), U0[:, 1:].ravel())), shape=(nuv, nuv)))
+cx = f.v[Q0].mean(1)[:, 0]
+base0 = f.v[Q0]
+def ilha_de(teste): return np.unique(ilha[U0[teste]][:, 0])
+pe_f = (pe[Q0].min(1) > 0.5) & (aberta[Q0][:, :, 1].max(1) < 0.062)
+boca = ilha[U0[:, 0]] == ilha[U0[np.argmin(np.abs(f.vt[U0].mean(1) - [0.84, 0.05]).sum(1))][0]]
+fica = ~pe_f & ~boca
+Q1, U1 = Q0[fica], U0[fica]
+# textura só do lado esquerdo: a face da direita usa a da esquerda, espelhada
+ref = f.v[:N]; from scipy.spatial import cKDTree
+esp_v = cKDTree(ref).query(ref * [-1, 1, 1])[1]
+chave = {tuple(sorted(q)): i for i, q in enumerate(Q1.tolist())}
+UV = f.vt.copy()
+for i, q in enumerate(Q1):
+    if cx[fica][i] < 0:
+        k = chave[tuple(sorted(esp_v[q].tolist()))]; lado_e = dict(zip(Q1[k].tolist(), U1[k].tolist()))
+        for a, b in zip(q, U1[i]): UV[b] = f.vt[lado_e[esp_v[a]]]
+LARG, ALT = 1024, 2048
+# (ilha contém este ponto da textura original) -> retângulo de destino em pixels
+def caixa(u, v_, x0, y0, x1, y1): return dict(p=(u, v_), r=(x0, y0, x1, y1))
+CAIXAS = [caixa(.60, .55, 8, 8, 1016, 1500), caixa(.80, .68, 8, 1516, 480, 2040), caixa(.65, .10, 492, 1516, 748, 1772), caixa(.30, .06, 760, 1516, 1016, 1772), caixa(.12, .59, 492, 1784, 560, 1872)]
+esq_f = cx[fica] > 0; destino = np.zeros_like(UV); feito = np.zeros(nuv, bool)
+for c in CAIXAS:
+    perto = np.where(esq_f)[0][np.argmin(np.abs(f.vt[U1[esq_f]].mean(1) - c["p"]).sum(1))]; il = ilha[U1[perto][0]]
+    us = np.unique(U1[esq_f][ilha[U1[esq_f][:, 0]] == il]); a, b = f.vt[us].min(0), f.vt[us].max(0)
+    x0, y0, x1, y1 = c["r"]
+    dentro_ = (UV >= a - 1e-6).all(1) & (UV <= b + 1e-6).all(1) & ~feito
+    usados = np.zeros(nuv, bool); usados[us] = True
+    # os da direita foram copiados dos da esquerda: iguais a algum ponto desta ilha
+    d, _ = cKDTree(f.vt[us]).query(UV); m = (d < 1e-7) & ~feito
+    destino[m] = np.stack([x0 + (UV[m, 0] - a[0]) / (b[0] - a[0]) * (x1 - x0), y0 + (b[1] - UV[m, 1]) / (b[1] - a[1]) * (y1 - y0)], 1); feito[m] = True
+falta = np.unique(U1)[~feito[np.unique(U1)]]
+if len(falta): raise SystemExit(("faltou lugar na textura", len(falta), np.unique(ilha[falta], return_counts=True), f.vt[falta][:5], UV[falta][:5]))
+
+SA, L, Q2, U2, LU = subdivide(Q1, N, U1, nuv, aberta); SP = subdivide(Q1, N, U1, nuv, punho)[0]
+uv2 = LU @ destino; P2 = L @ P; ao2 = L @ ao; short2 = L @ short; cab2 = L @ cab; orelha2 = L @ orelha.astype(float); mao2 = L @ mao
+nA, _ = normais(SA, Q2.tolist()); nP, _ = normais(SP, Q2.tolist())
+# vértice final = (vértice, ponto de textura)
+par, inv_ = np.unique(np.stack([Q2.ravel(), U2.ravel()], 1), axis=0, return_inverse=True)
+pc = dict(aberta=SA[par[:, 0]], punho=SP[par[:, 0]], na=nA[par[:, 0]], np=nP[par[:, 0]], uv=uv2[par[:, 1]], w=P2[par[:, 0]])
+qc = inv_.reshape(-1, 4); tc = np.concatenate([qc[:, [0, 1, 2]], qc[:, [0, 2, 3]]])
+corpo_n = len(par)
+
+# ---------- olhos ----------
+io = np.unique(f.olho); mapa = {a: i for i, a in enumerate(io)}
+eo = f.v[io]; co = eo.mean(0); eq = [[mapa[a] for a in q] for q in f.olho]
+OLHO = (492, 1884, 748, 2040)
+pecas = []
+ro = np.linalg.norm(eo - co, axis=1).max()
+for s in (1, -1):
+    p = eo * [s, 1, 1]; c = co * [s, 1, 1]; n = (p - c) / np.linalg.norm(p - c, axis=1, keepdims=True)
+    d = n * [s, 1, 1]; r = np.degrees(np.arccos(np.clip(d[:, 2], -1, 1))) / 90; a = np.arctan2(d[:, 1], d[:, 0]); r = np.minimum(r, 1.0)
+    uv = np.stack([620 + np.cos(a) * r * 74, 1962 - np.sin(a) * r * 74], 1)
+    t = [[q[0], q[k], q[k + 1]] for q in eq for k in range(1, len(q) - 1)]
+    w = np.zeros((len(p), len(OSSOS))); w[:, OSSOS.index("cabeca")] = 1
+    pecas.append((p, n, uv, w, np.array(t)[:, ::s]))
+
+# ---------- tênis: seções do calcanhar à ponta, em volta do pé ----------
+qpe = np.where((pe > 0.5) & (aberta[:, 0] > 0) & (aberta[:, 1] < 0.12))[0]; pv = aberta[qpe]
+z0, z1 = pv[:, 2].min() - 0.010, pv[:, 2].max() + 0.012; NZ, NF = 34, 40
+TEN = (760, 1784, 1016, 2040)
+tt = (1 - np.cos(np.linspace(0, np.pi, NZ))) / 2
+def perfil(z):
+    q = pv[np.abs(pv[:, 2] - z) < 0.014]; b = q[q[:, 1] < 0.07]
+    return b[:, 0].min(), b[:, 0].max(), q[:, 1].max()
+prof = np.array([perfil(np.clip(z0 + t * (z1 - z0), pv[:, 2].min() + .012, pv[:, 2].max() - .012)) for t in tt])
+from scipy.ndimage import gaussian_filter1d
+prof = gaussian_filter1d(prof, 2.0, axis=0, mode="nearest")
+xm = (prof[:, 0] + prof[:, 1]) / 2; xm = gaussian_filter1d(xm, 3, mode="nearest"); hw = (prof[:, 1] - prof[:, 0]) / 2 + 0.005
+i7 = np.argmin(np.abs(tt - .72)); hw[i7:] = hw[i7] * np.interp(tt[i7:], [.72, 1], [1, .93]); xm[i7:] = xm[i7] + (tt[i7:] - tt[i7]) * (-.012)
+ponta = np.sqrt(np.clip(1 - np.clip((tt - 0.79) / 0.21, 0, 1) ** 2.1, 0, 1)); tras = np.sqrt(np.clip(1 - np.clip((0.20 - tt) / 0.20, 0, 1) ** 2.4, 0, 1))
+hw = hw * ponta * tras
+topo_ = np.minimum(prof[:, 2] + 0.007, np.interp(tt, [0, .10, .22, .38, .50, .62, .80, 1], [.086, .090, .084, .086, 0.078, .063, .052, .046]))
+CH = -0.012; geo = []
+for i in range(NZ):
+    z = z0 + tt[i] * (z1 - z0); H = (topo_[i] - CH); m = ponta[i] * tras[i]
+    fecha = 0.42 + 0.58 * m; alto = H * (0.74 + 0.26 * np.sqrt(m)) if tt[i] > .5 else H * (0.80 + 0.20 * m)
+    for k in range(NF):
+        a = 2 * np.pi * k / NF - np.pi / 2; c, s_ = np.cos(a), np.sin(a)
+        e = 0.62 if s_ < 0 else 0.86
+        x = np.sign(c) * abs(c) ** e; y = np.sign(s_) * abs(s_) ** (0.50 if s_ < 0 else 0.80)
+        largura = hw[i] * np.interp(y, [-1, -.55, -.35, 0.0, .5, 1], [1.0, 1.06, 1.0, .99, .90, .80])
+        yy = CH + (y + 1) / 2 * alto
+        # bico levemente levantado
+        yy += 0.007 * ss(0.80, 1.0, tt[i]) * (1 - (y + 1) / 2)
+        geo.append((xm[i] + x * largura, yy, z))
+geo = np.array(geo)
+def grade(i, k): return i * NF + k % NF
+qt = [[grade(i, k), grade(i + 1, k), grade(i + 1, k + 1), grade(i, k + 1)] for i in range(NZ - 1) for k in range(NF)]
+n_t, _ = normais(geo, qt)
+if (n_t * (geo - geo.mean(0))).sum() < 0: qt = [q[::-1] for q in qt]; n_t = -n_t
+n_t[:NF] = [0, .15, -1]; n_t[-NF:] = [0, .15, 1]; n_t /= np.linalg.norm(n_t, axis=1, keepdims=True)
+ids, uvt = [], []
+for i in range(NZ):
+    for k in range(NF + 1): ids.append(grade(i, k)); uvt.append((TEN[0] + 3 + (TEN[2] - TEN[0] - 6) * k / NF, TEN[1] + 3 + (TEN[3] - TEN[1] - 6) * tt[i]))
+ids = np.array(ids); uvt = np.array(uvt); g2 = lambda i, k: i * (NF + 1) + k
+inv_t = qt[0][0] != grade(0, 0)
+tq = [[g2(i, k), g2(i + 1, k), g2(i + 1, k + 1), g2(i, k + 1)][::-1 if inv_t else 1] for i in range(NZ - 1) for k in range(NF)]
+tt3 = np.array([[q[0], q[a], q[a + 1]] for q in tq for a in (1, 2)])
+bz = j["bolal"][2]
+for s, l in ((1, "l"), (-1, "r")):
+    p = geo[ids] * [s, 1, 1]; n = n_t[ids] * [s, 1, 1]; w = np.zeros((len(p), len(OSSOS))); k = ss(bz - 0.030, bz + 0.022, p[:, 2])
+    w[:, OSSOS.index("pe" + l)] = 1 - k; w[:, OSSOS.index("bola" + l)] = k
+    pecas.append((p, n, uvt, w, tt3[:, ::s]))
+
+for p, n, uv, w, t in pecas:
+    b = len(pc["uv"]); tc = np.concatenate([tc, t + b])
+    for k, x in dict(aberta=p, punho=p, na=n, np=n, uv=uv, w=w).items(): pc[k] = np.concatenate([pc[k], x])
+print("vértices", len(pc["uv"]), "triângulos", len(tc))
+
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "textura.py")).read())
 
 # ---------- grava ----------
-# vértices das mãos no fim, para trocar só eles entre aberta e fechada
-eh_mao = np.linalg.norm(punho - aberta, axis=1) > 1e-6
-viz = (A @ eh_mao.astype(float)) > 0; eh_mao |= viz
-ordem = np.concatenate([np.where(~eh_mao)[0], np.where(eh_mao)[0]]); nh = int(eh_mao.sum())
-inv = np.empty(N, int); inv[ordem] = np.arange(N)
-idx = np.argsort(-P, 1)[:, :4]; pw = np.take_along_axis(P, idx, 1); pw /= pw.sum(1, keepdims=True)
+NV = len(pc["uv"]); assert NV < 65536
+eh_mao = np.linalg.norm(pc["punho"] - pc["aberta"], axis=1) > 1e-6
+ordem = np.concatenate([np.where(~eh_mao)[0], np.where(eh_mao)[0]]); nh = int(eh_mao.sum()); inv = np.empty(NV, int); inv[ordem] = np.arange(NV)
+Pw = pc["w"]; idx = np.argsort(-Pw, 1)[:, :4]; pw = np.take_along_axis(Pw, idx, 1); pw /= pw.sum(1, keepdims=True)
 pq = np.floor(pw * 255 + 0.5).astype(int); pq[:, 0] += 255 - pq.sum(1)
 i16 = lambda a, k: np.clip(np.round(a * k), -32767, 32767).astype("<i2").tobytes()
-u8 = lambda a: np.clip(np.round(a * 255), 0, 255).astype("u1").tobytes()
 juntas = ["quadril", "esp1", "esp2", "esp3", "pescoco", "cabeca"] + [a + l for l in "lr" for a in ("clav", "omb", "cot", "pul", "qua", "joe", "tor", "bola")]
+# triângulos em ordem que aproveita o cache de vértices da placa de vídeo
+tf = inv[tc]; tf = tf[np.argsort(tf.min(1), kind="stable")]
 with open(saida, "wb") as o:
-    o.write(b"BNC1" + struct.pack("<5i", N, nh, len(tri), len(OSSOS), len(MUSC)))
+    o.write(b"BNC2" + struct.pack("<7i", NV, nh, len(tf), len(OSSOS), len(GRUPOS), LARG, ALT))
     o.write(np.array([j[k] for k in juntas], "<f4").tobytes())
     for l in "lr": o.write(np.array(quadro[l], "<f4").tobytes())     # direção, polegar, palma, centro da pega
-    o.write(i16(punho[ordem], 15000)); o.write(i16(nrm[ordem], 32767))
-    o.write(i16(aberta[ordem][-nh:], 15000)); o.write(i16(na[ordem][-nh:], 32767))
+    o.write(i16(pc["punho"][ordem], 15000)); o.write(i16(pc["np"][ordem], 32767))
+    o.write(i16(pc["aberta"][ordem][-nh:], 15000)); o.write(i16(pc["na"][ordem][-nh:], 32767))
     o.write(idx[ordem].astype("u1").tobytes()); o.write(pq[ordem].astype("u1").tobytes())
-    o.write(u8(sombra[ordem])); o.write(u8(short[ordem])); o.write(u8(tenis[ordem]))
-    for k in range(len(MUSC)): o.write(u8(Mm[ordem, k]))
-    o.write(inv[tri].astype("<u2").tobytes())
-print("vértices", N, "mãos", nh, "triângulos", len(tri), "bytes", os.path.getsize(saida))
-print("ossos", OSSOS); print("músculos", MUSC); print("juntas", {k: j[k].round(4).tolist() for k in juntas}); print({l: [q.round(3).tolist() for q in quadro[l]] for l in "lr"})
-if os.environ.get("DEPURAR"): np.savez(os.environ["DEPURAR"], punho=punho, aberta=aberta, M=Mm, nrm=nrm, short=short, tenis=tenis, ao=sombra, tri=tri)
+    o.write(np.clip(np.round(pc["uv"][ordem] / [LARG, ALT] * 65535), 0, 65535).astype("<u2").tobytes())
+    o.write(tf.astype("<u2").tobytes())
+    o.write(relevo_t.tobytes()); o.write(pintura_t.tobytes())
+import zlib
+print("mãos", nh, "bytes", os.path.getsize(saida), "comprimido", len(zlib.compress(open(saida, "rb").read(), 6)))
+print("ossos", OSSOS); print("músculos", GRUPOS); print("juntas", {k: j[k].round(4).tolist() for k in juntas}); print({l: [q.round(3).tolist() for q in quadro[l]] for l in "lr"})

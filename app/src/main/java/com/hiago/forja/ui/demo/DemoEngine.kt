@@ -81,10 +81,12 @@ object DemoEngine {
             }
             check(EGL14.eglMakeCurrent(gl.display, s, s, gl.context)) { "makeCurrent: ${EGL14.eglGetError()}" }
             val ms = (now - start) / 1_000_000L
-            val rig = demo.poseAt((ms % demo.periodMs) / demo.periodMs.toFloat())
-            val body = solve(rig)
+            val t = (ms % demo.periodMs) / demo.periodMs.toFloat()
+            val rig = demo.poseAt(t)
+            // enche o peito antes da força e solta o ar durante ela
+            val body = solve(rig).also { it.breathe(0.03f * (1f - demo.effortAt(t))) }
             val sway = SWAY * sin(2 * PI * (ms % SWAY_MS) / SWAY_MS).toFloat()
-            gl.renderer.draw(demo, body, buildScene(demo, body), frame, demo.yaw + sway + drag, width, height, open = rig.opensHands())
+            gl.renderer.draw(demo, body, buildScene(demo, body), frame, demo.yaw + sway + drag, width, height, open = rig.opensHands(), effort = demo.effortAt(t))
             check(EGL14.eglSwapBuffers(gl.display, s)) { "swap: ${EGL14.eglGetError()}" }
         }
 
@@ -166,7 +168,7 @@ object DemoEngine {
         EGL14.eglMakeCurrent(gl.display, gl.idle, gl.idle, gl.context)
         val size = px * 2 // desenha no dobro e reduz, para suavizar as bordas
         val target = gl.target?.takeIf { it.size == size } ?: thumbTarget(gl, size)
-        val rig = demo.poseAt(THUMB_T)
+        val rig = demo.thumbPose()
         val body = solve(rig)
         gl.renderer.draw(demo, body, buildScene(demo, body), demo.thumbFrame(), demo.yaw, size, size, target.ids[0], rig.opensHands(), floor = false)
         target.pixels.position(0)
