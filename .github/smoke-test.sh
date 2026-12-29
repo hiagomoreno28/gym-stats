@@ -55,23 +55,20 @@ carrega_dados() {
 # Fotos das demonstrações 3D (ficam nos artefatos do build, para conferir o desenho num Android de verdade)
 mkdir -p telas
 if [ $status -eq 0 ]; then
-  tap "Exercícios" && sleep 12 && adb exec-out screencap -p > telas/1-lista.png
-  tap "Abdominal" && sleep 5 && adb exec-out screencap -p > telas/2-exercicio.png
-  sleep 1; adb exec-out screencap -p > telas/3-exercicio.png
   size=$(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+')
   w=${size%x*}; h=${size#*x}
-  adb shell input swipe $((w * 25 / 100)) $((h * 40 / 100)) $((w * 85 / 100)) $((h * 40 / 100)) 400; sleep 1
-  adb exec-out screencap -p > telas/4-girado.png
-  adb shell input keyevent BACK; sleep 3
-  adb exec-out screencap -p > telas/5-lista.png
 
   # Substituir exercício: numa rotina nova e no treino começado do zero
-  adb shell input keyevent BACK; sleep 1
-  adb shell am start -W -n $PKG/.MainActivity; sleep 2
   tap "Treino" && sleep 2
   adb shell input swipe $((w / 2)) $((h * 75 / 100)) $((w / 2)) $((h * 20 / 100)) 400; sleep 2
   tap "Nova rotina" && sleep 2 && tap "Adicionar exercícios" && sleep 3 && tap "Abdominal" && tap "ADICIONAR 1" && sleep 2
   adb exec-out screencap -p > telas/6-rotina.png
+  # a demonstração 3D, na tela do exercício
+  tap_desc "Opções de" && sleep 2 && tap "Ver movimento" && sleep 8 && adb exec-out screencap -p > telas/2-exercicio.png
+  sleep 1; adb exec-out screencap -p > telas/3-exercicio.png
+  adb shell input swipe $((w * 25 / 100)) $((h * 40 / 100)) $((w * 85 / 100)) $((h * 40 / 100)) 400; sleep 1
+  adb exec-out screencap -p > telas/4-girado.png
+  adb shell input keyevent BACK; sleep 3
   tap_desc "Opções de" && sleep 2 && tap "Substituir exercício" && sleep 3 && adb exec-out screencap -p > telas/7-trocar.png
   # a lista já abre filtrada em Abdômen, então a Prancha aparece sem buscar
   tap "Prancha" && sleep 2 && adb exec-out screencap -p > telas/8-rotina-trocada.png
@@ -84,7 +81,7 @@ if [ $status -eq 0 ]; then
   tap "Substituir exercício" && sleep 3 && tap "Prancha" && sleep 2 && adb exec-out screencap -p > telas/10-treino-pergunta.png
   tap "MANTER AS FEITAS" && sleep 2 && adb exec-out screencap -p > telas/11-treino-trocado.png
 
-  # As abas são o último texto da tela com aquele nome (o Histórico também mostra "Exercícios" nos cards)
+  # As abas são o último texto da tela com aquele nome
   # Agora com o app cheio de dados: uma foto de cada tela
   foto() { sleep "${2:-2}"; adb exec-out screencap -p > "telas/$1.png"; }
 # Rola a tela e confere que ela rolou mesmo (o emulador às vezes engasga e perde o gesto)
@@ -117,10 +114,6 @@ if [ $status -eq 0 ]; then
     tap_ultimo "Histórico" && foto 30-historico
     tap_desc "Calendário" && foto 31-calendario && desce && foto 32-calendario-fim && volta
     tap_desc "Backup" && foto 33-backup && volta
-    tap_ultimo "Exercícios" && foto 34-exercicios 6
-    tap "Buscar" && sleep 1 && adb shell input text "supino%sreto" && sleep 1 && adb shell input keyevent BACK
-    sleep 1; tap "Supino reto (barra)" && foto 35-exercicio 5 && desce && foto 36-exercicio-evolucao
-    volta
     tap_ultimo "Trainer" && foto 40-trainer-vazio
     tap "MONTAR MEU PLANO" && foto 41-montar-plano 4 && desce && foto 42-montar-plano-fim 4
     tap "SALVAR" && sleep 4
@@ -131,7 +124,9 @@ if [ $status -eq 0 ]; then
     tap_ultimo "Estatísticas" && foto 50-estatisticas 3 && desce && foto 51-estatisticas-meio && desce && foto 52-estatisticas-fim 4
     adb shell input swipe $((w / 2)) $((h * 20 / 100)) $((w / 2)) $((h * 85 / 100)) 100; sleep 2
     adb shell input swipe $((w / 2)) $((h * 20 / 100)) $((w / 2)) $((h * 85 / 100)) 100; sleep 2
-    tap "Recordes" && foto 53-recordes 4 && tap "Por exercício" && foto 54-recordes-por-exercicio && volta
+    tap "Recordes" && foto 53-recordes 4 && tap "Por exercício" && foto 54-recordes-por-exercicio
+    tap "Supino reto (barra)" && foto 35-exercicio 5 && desce && foto 36-exercicio-evolucao && volta
+    volta
     tap "Corpo" && foto 55-corpo && tap_desc "Novo registro" && foto 56-corpo-registro && volta && volta
   else
     echo "Não deu para carregar os dados de exemplo."

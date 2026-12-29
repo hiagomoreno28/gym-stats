@@ -15,7 +15,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.History
@@ -56,7 +55,6 @@ import com.hiago.forja.ui.calendar.CalendarScreen
 import com.hiago.forja.ui.components.BarraFundo
 import com.hiago.forja.ui.components.ForjaSnackbarHost
 import com.hiago.forja.ui.exercises.ExerciseDetailScreen
-import com.hiago.forja.ui.exercises.ExercisesScreen
 import com.hiago.forja.ui.history.HistoryScreen
 import com.hiago.forja.ui.history.ImportExportScreen
 import com.hiago.forja.ui.routines.RoutineEditorScreen
@@ -74,7 +72,6 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 private val tabs = listOf(
     Tab("home", "Treino", Icons.Default.FitnessCenter),
     Tab("history", "Histórico", Icons.Default.History),
-    Tab("exercises", "Exercícios", Icons.AutoMirrored.Filled.List),
     Tab("trainer", "Trainer", Icons.Default.Sports),
     Tab("stats", "Estatísticas", Icons.Default.BarChart),
 )
@@ -138,9 +135,6 @@ fun ForjaNav() {
                 composable("calendar") {
                     CalendarScreen(vm, onBack = { nav.popBackStack() }, openWorkout = { nav.navigate(Routes.workout(it)) })
                 }
-                composable("exercises") {
-                    ExercisesScreen(vm, openExercise = { nav.navigate(Routes.exercise(it)) })
-                }
                 composable("stats") {
                     StatsScreen(
                         vm, openExercise = { nav.navigate(Routes.exercise(it)) }, openBody = { nav.navigate("body") },
@@ -186,6 +180,7 @@ fun ForjaNav() {
                         onBack = { nav.popBackStack() },
                         openWorkout = { id -> nav.navigate(Routes.workout(id)) { popUpTo("home") } },
                         openRoutine = { id -> nav.navigate(Routes.routine(id)) },
+                        openExercise = { id -> nav.navigate(Routes.exercise(id)) },
                         openSummary = { id ->
                             nav.navigate("summary/$id") { popUpTo("workout/{id}") { inclusive = true } }
                         },
@@ -199,7 +194,10 @@ fun ForjaNav() {
                     )
                 }
                 composable("routine/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
-                    RoutineEditorScreen(vm, it.arguments!!.getLong("id"), onBack = { nav.popBackStack() })
+                    RoutineEditorScreen(
+                        vm, it.arguments!!.getLong("id"), onBack = { nav.popBackStack() },
+                        openExercise = { id -> nav.navigate(Routes.exercise(id)) },
+                    )
                 }
                 composable("exercise/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
                     ExerciseDetailScreen(vm, it.arguments!!.getLong("id"), onBack = { nav.popBackStack() }, openWorkout = { id -> nav.navigate(Routes.workout(id)) })
@@ -212,7 +210,7 @@ fun ForjaNav() {
     }
 }
 
-/** Barra das cinco abas. A aba aberta fica em laranja escuro, para não competir com o botão principal. */
+/** Barra das abas. A aba aberta fica em laranja escuro, para não competir com o botão principal. */
 @Composable
 private fun TabBar(current: String?, onSelect: (String) -> Unit) {
     Column(Modifier.background(BarraFundo)) {

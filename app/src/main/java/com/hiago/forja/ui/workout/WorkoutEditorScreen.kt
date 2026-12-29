@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -132,6 +133,7 @@ fun WorkoutEditorScreen(
     onBack: () -> Unit,
     openWorkout: (Long) -> Unit,
     openRoutine: (Long) -> Unit,
+    openExercise: (Long) -> Unit,
     openSummary: (Long) -> Unit = {},
 ) {
     val workout by remember(workoutId) { vm.dao.workout(workoutId) }.collectAsStateWithLifecycle(null)
@@ -230,7 +232,7 @@ fun WorkoutEditorScreen(
                 )
             }
             items(groups, key = { it.first().set.exerciseOrder.toString() + "-" + it.first().set.exerciseId }) { group ->
-                ExerciseBlock(vm, w, group, exercises, active, nextSetId, isFirst = group === groups.first(), isLast = group === groups.last())
+                ExerciseBlock(vm, w, group, exercises, active, nextSetId, isFirst = group === groups.first(), isLast = group === groups.last(), openExercise = openExercise)
             }
             item {
                 SecondaryButton("Adicionar exercício", { picker = true }, Modifier.fillMaxWidth(), Icons.Default.Add)
@@ -305,6 +307,7 @@ private fun ExerciseBlock(
     nextSetId: Long?,
     isFirst: Boolean,
     isLast: Boolean,
+    openExercise: (Long) -> Unit,
 ) {
     val first = group.first()
     val exerciseId = first.set.exerciseId
@@ -378,6 +381,8 @@ private fun ExerciseBlock(
     }
 
     if (menu) ForjaSheet(first.exerciseName, { menu = false }) {
+        OptionRow(Icons.Outlined.Insights, "Ver movimento e evolução", onClick = { menu = false; openExercise(exerciseId) })
+        RowDivider()
         OptionRow(Icons.Outlined.SwapHoriz, "Substituir exercício", onClick = { menu = false; replacing = true })
         RowDivider()
         OptionRow(Icons.Outlined.Timer, "Tempo de descanso", restLabel(first.exerciseRest, restDefault), onClick = { menu = false; restDialog = true })

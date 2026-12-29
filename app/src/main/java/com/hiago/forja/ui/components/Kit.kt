@@ -112,7 +112,7 @@ private val muted @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 
 // ---------- títulos ----------
 
-/** Topo das cinco abas: título grande, uma linha de apoio e ícones à direita. */
+/** Topo das abas: título grande, uma linha de apoio e ícones à direita. */
 @Composable
 fun TabHeader(title: String, subtitle: String, actions: @Composable RowScope.() -> Unit = {}) {
     Row(
