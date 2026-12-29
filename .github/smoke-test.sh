@@ -92,7 +92,7 @@ if [ $status -eq 0 ]; then
   desce() {
     local antes i; antes=$(posicoes)
     for i in 1 2 3; do
-      adb shell input swipe $((w / 2)) $((h * 78 / 100)) $((w / 2)) $((h * 22 / 100)) 900; sleep 2
+      adb shell input swipe $((w / 2)) $((h * 66 / 100)) $((w / 2)) $((h * 18 / 100)) 900; sleep 2
       [ "$(posicoes)" != "$antes" ] && { echo "Rolou na tentativa $i."; return 0; }
     done
     echo "A tela não rolou."; status=1
