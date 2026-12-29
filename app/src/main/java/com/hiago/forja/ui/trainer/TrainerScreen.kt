@@ -1,81 +1,94 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-
 package com.hiago.forja.ui.trainer
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.FiberNew
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.IconButton
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiago.forja.MainViewModel
+import com.hiago.forja.data.Routine
+import com.hiago.forja.data.Workout
+import com.hiago.forja.repo.PlanDay
+import com.hiago.forja.repo.PlanExercise
+import com.hiago.forja.repo.TrainerOverview
+import com.hiago.forja.stats.Progress
+import com.hiago.forja.stats.StatsCalc
 import com.hiago.forja.trainer.Progression
 import com.hiago.forja.trainer.TrainerStore
-import com.hiago.forja.ui.components.ConfirmDialog
+import com.hiago.forja.ui.components.Chevron
+import com.hiago.forja.ui.components.ExerciseRow
+import com.hiago.forja.ui.components.ForjaCard
+import com.hiago.forja.ui.components.ForjaProgress
+import com.hiago.forja.ui.components.ForjaSheet
 import com.hiago.forja.ui.components.GradientButton
+import com.hiago.forja.ui.components.Hint
+import com.hiago.forja.ui.components.LinkButton
+import com.hiago.forja.ui.components.ListCard
+import com.hiago.forja.ui.components.OptionRow
+import com.hiago.forja.ui.components.RowDivider
 import com.hiago.forja.ui.components.SectionTitle
-import com.hiago.forja.ui.demo.ExerciseThumb
-import com.hiago.forja.ui.theme.BordaCard
-import com.hiago.forja.ui.theme.GradienteCard
-import com.hiago.forja.ui.theme.GradienteForja
+import com.hiago.forja.ui.components.SquareIconButton
+import com.hiago.forja.ui.components.TabHeader
+import com.hiago.forja.ui.components.TextRow
+import com.hiago.forja.ui.exercises.StallCard
+import com.hiago.forja.ui.theme.Azul
+import com.hiago.forja.ui.theme.BordaDestaque
+import com.hiago.forja.ui.theme.Campo
+import com.hiago.forja.ui.theme.Laranja
+import com.hiago.forja.ui.theme.LaranjaClaro
 import com.hiago.forja.ui.theme.NumeroGrande
+import com.hiago.forja.ui.theme.Ouro
 import com.hiago.forja.ui.theme.Rotulo
 import com.hiago.forja.ui.theme.Verde
+import com.hiago.forja.ui.theme.Vermelho
 import com.hiago.forja.weekStart
 import java.time.LocalDate
 import java.time.ZoneId
@@ -90,7 +103,6 @@ private fun idealRange(group: String): IntRange = when (group) {
     else -> 10..20
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TrainerScreen(
     vm: MainViewModel,
@@ -107,376 +119,239 @@ fun TrainerScreen(
     val active by vm.activeWorkout.collectAsStateWithLifecycle()
     val weekStartMs = weekStart(LocalDate.now()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
     val weekEx by remember(weekStartMs) { vm.exerciseStats(weekStartMs, Long.MAX_VALUE) }.collectAsStateWithLifecycle(emptyList())
-    val stalls by produceState(emptyList<com.hiago.forja.stats.Progress.Stall>(), days) { value = vm.progressOverview().stalls }
-    val overview by produceState<com.hiago.forja.repo.TrainerOverview?>(null, plan, days, routinesAll) {
+    val stalls by produceState(emptyList<Progress.Stall>(), days) { value = vm.progressOverview().stalls }
+    val overview by produceState<TrainerOverview?>(null, plan, days, routinesAll) {
         value = plan?.let { vm.trainerOverview(it) }
     }
-    var confirmEnd by remember { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
     var reorder by remember { mutableStateOf(false) }
 
-    Scaffold { pad ->
+    Scaffold(
+        topBar = {
+            TabHeader("Trainer", plan?.let { "${it.split} · ${it.goal} · ${it.days}x por semana" } ?: "Um plano feito para você") {
+                if (plan != null) IconButton(onClick = openSettings) { Icon(Icons.Default.Tune, "Configurações do programa") }
+            }
+        },
+    ) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item {
-                Row(Modifier.padding(top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        Text("FORJA TRAINER", style = Rotulo.copy(letterSpacing = 3.sp), color = MaterialTheme.colorScheme.primary)
-                        Text("Seu treinador.", style = MaterialTheme.typography.displaySmall)
-                    }
-                    Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Mais opções") }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            if (plan != null) {
-                                DropdownMenuItem(
-                                    text = { Text("Reordenar treinos") }, leadingIcon = { Icon(Icons.Default.SwapVert, null) },
-                                    onClick = { menu = false; reorder = true },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Configurações do programa") }, leadingIcon = { Icon(Icons.Default.Tune, null) },
-                                    onClick = { menu = false; openSettings() },
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text("Como o Trainer decide") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) },
-                                onClick = { menu = false; openScience() },
-                            )
-                        }
-                    }
-                }
-            }
             val p = plan
             if (p == null) {
                 item { EmptyPlan(openGenerator) }
+                item { ListCard { OptionRow(Icons.AutoMirrored.Outlined.MenuBook, "Como o Trainer decide", onClick = openScience) { Chevron() } } }
                 return@LazyColumn
             }
-            val o = overview
+            val o = overview ?: return@LazyColumn
+            if (o.routines.isEmpty()) {
+                item {
+                    ForjaCard {
+                        Text("As rotinas deste plano foram apagadas", style = MaterialTheme.typography.titleLarge)
+                        Hint("Monte um plano novo para continuar com o Trainer.", Modifier.padding(top = 4.dp, bottom = 14.dp))
+                        GradientButton("Montar plano novo", openGenerator, Modifier.fillMaxWidth())
+                    }
+                }
+                return@LazyColumn
+            }
+            o.next?.let { next ->
+                item { NextWorkoutCard(next, o, active, { openWorkout(it) }) { w -> vm.startWithSuggestions(next, w, openWorkout) } }
+            }
             item { PlanCard(p, o) }
-            if (o != null && o.routines.isEmpty()) {
-                item {
-                    Text(
-                        "As rotinas deste plano foram apagadas. Monte um plano novo.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.size(8.dp))
-                    GradientButton("Montar plano novo", openGenerator, Modifier.fillMaxWidth(), Icons.Default.AutoAwesome)
+            if (o.next != null && o.nextExercises.isNotEmpty()) item {
+                SectionTitle("Cargas sugeridas")
+                ListCard {
+                    o.nextExercises.forEachIndexed { i, e ->
+                        if (i > 0) RowDivider()
+                        SuggestionRow(e) { openExercise(e.exerciseId) }
+                    }
                 }
-                return@LazyColumn
             }
-            if (o != null) {
-                item {
-                    SectionTitle("Esta semana")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        o.routines.forEach { r ->
-                            val done = r.id in o.doneThisWeek
-                            val isNext = r.id == o.next?.id
-                            Row(
-                                Modifier.clip(RoundedCornerShape(12.dp))
-                                    .background(if (done) Verde.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceContainer)
-                                    .border(1.dp, if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (done) {
-                                    Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = Verde)
-                                    Spacer(Modifier.size(4.dp))
-                                }
-                                Text(r.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                            }
-                        }
-                    }
+            val planIds = o.days.flatMap { d -> d.items.map { it.exerciseId } }.toSet()
+            val planStalls = stalls.filter { it.exerciseId in planIds }
+            if (planStalls.isNotEmpty()) {
+                item { SectionTitle("Estagnados") }
+                items(planStalls.take(3), key = { "st-${it.exerciseId}" }) { st -> StallCard(st) { openExercise(st.exerciseId) } }
+            }
+            item {
+                SectionTitle("Treinos do programa") {
+                    if (o.routines.size > 1) LinkButton("Reordenar", { reorder = true }, icon = Icons.Default.SwapVert)
                 }
-                o.next?.let { next ->
-                    item {
-                        SectionTitle("Próximo treino")
-                        Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(GradienteCard)
-                                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(22.dp))
-                                .padding(18.dp),
-                        ) {
-                            Text(next.name, style = MaterialTheme.typography.headlineSmall)
-                            if (next.notes.isNotBlank()) Text(next.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.size(4.dp))
-                            Text(
-                                "${o.nextExercises.size} exercícios · ${o.nextExercises.sumOf { it.sets }} séries",
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
-                            )
-                            Spacer(Modifier.size(12.dp))
-                            val a = active
-                            if (a != null) GradientButton("Continuar treino aberto", { openWorkout(a.id) }, Modifier.fillMaxWidth(), Icons.Default.PlayArrow)
-                            else GradientButton(
-                                "Começar com cargas sugeridas",
-                                {
-                                    val w = o.nextExercises.associate { it.exerciseId to it.suggestion.weightKg }
-                                    vm.startWithSuggestions(next, w, openWorkout)
-                                },
-                                Modifier.fillMaxWidth(), Icons.Default.PlayArrow,
-                            )
-                        }
-                    }
-                    item {
-                        SectionTitle("Cargas sugeridas")
-                        Text(
-                            "Progressão dupla: suba as repetições até o topo da faixa em todas as séries, depois suba a carga.",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    items(o.nextExercises, key = { "s-${it.exerciseId}" }) { e -> SuggestionRow(e) { openExercise(e.exerciseId) } }
-                }
-                val planIds = o.days.flatMap { d -> d.items.map { it.exerciseId } }.toSet()
-                val planStalls = stalls.filter { it.exerciseId in planIds }
-                if (planStalls.isNotEmpty()) {
-                    item {
-                        SectionTitle("Estagnados")
-                        Text(
-                            "Exercícios do plano que não evoluem há pelo menos 3 treinos e 3 semanas.",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.size(8.dp))
-                    }
-                    items(planStalls.take(3), key = { "st-${it.exerciseId}" }) { st ->
-                        com.hiago.forja.ui.exercises.StallCard(st, Modifier.padding(bottom = 4.dp)) { openExercise(st.exerciseId) }
-                    }
-                }
-                item { SectionTitle("Treinos do programa") }
-                items(o.days, key = { "d-${it.routine.id}" }) { d -> ProgramDayCard(d, isNext = d.routine.id == o.next?.id, done = d.routine.id in o.doneThisWeek) { openRoutine(d.routine.id) } }
-                item {
-                    SectionTitle("Volume semanal")
-                    Text(
-                        "Séries por semana que o plano dá para cada músculo, e quantas você já fez nesta semana. " +
-                            "A faixa clara é o recomendado para crescer.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.size(8.dp))
-                    val doneWeek = com.hiago.forja.stats.StatsCalc.setsByMuscle(weekEx)
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = BordaCard) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            o.plannedSets.entries.filter { it.key != "Cardio" && it.key != "Outros" }
-                                .sortedByDescending { it.value }
-                                .forEach { (g, planned) -> VolumeRow(g, planned, doneWeek[g] ?: 0) }
-                        }
+                ListCard {
+                    o.days.forEachIndexed { i, d ->
+                        if (i > 0) RowDivider()
+                        ProgramDayRow(d, isNext = d.routine.id == o.next?.id, done = d.routine.id in o.doneThisWeek) { openRoutine(d.routine.id) }
                     }
                 }
             }
             item {
-                Spacer(Modifier.size(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = openSettings, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Tune, null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(6.dp))
-                        Text("Configurações")
-                    }
-                    TextButton(onClick = { confirmEnd = true }, modifier = Modifier.weight(1f)) { Text("Encerrar plano") }
+                SectionTitle("Volume semanal")
+                Hint("Os traços marcam a faixa recomendada para crescer.", Modifier.padding(bottom = 10.dp))
+                val doneWeek = StatsCalc.setsByMuscle(weekEx)
+                ForjaCard {
+                    o.plannedSets.entries.filter { it.key != "Cardio" && it.key != "Outros" }
+                        .sortedByDescending { it.value }
+                        .forEachIndexed { i, (g, planned) ->
+                            if (i > 0) Box(Modifier.padding(vertical = 12.dp)) { RowDivider() }
+                            VolumeRow(g, planned, doneWeek[g] ?: 0)
+                        }
                 }
             }
         }
     }
 
     if (reorder) overview?.let { o ->
-        ReorderDialog(o.routines, onDismiss = { reorder = false }) { ids -> reorder = false; vm.reorderPlan(ids) }
+        ReorderSheet(o.routines, onDismiss = { reorder = false }) { ids -> reorder = false; vm.reorderPlan(ids) }
     }
-    if (confirmEnd) ConfirmDialog(
-        title = "Encerrar plano?",
-        text = "As rotinas continuam salvas na tela Treino. Só o acompanhamento do Trainer é encerrado.",
-        confirm = "Encerrar",
-        onDismiss = { confirmEnd = false },
-        onConfirm = { confirmEnd = false; vm.endPlan() },
-    )
 }
 
 @Composable
 private fun EmptyPlan(openGenerator: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(GradienteCard)
-            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(22.dp))
-            .padding(18.dp),
-    ) {
-        Text("Monte seu plano", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.size(6.dp))
+    ForjaCard {
+        Text("Monte seu plano", Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.headlineSmall)
         listOf(
-            "Divisão e rotinas montadas para o seu objetivo, dias e equipamento",
+            "Rotinas montadas para seu objetivo, dias e equipamento",
             "Usa os exercícios que você já faz",
-            "Diz qual é o próximo treino e qual carga usar em cada exercício",
+            "Diz o próximo treino e a carga de cada exercício",
             "Acompanha o volume semanal de cada músculo",
         ).forEach {
-            Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
-                Icon(Icons.Default.Check, null, Modifier.size(18.dp).padding(top = 2.dp), tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.size(8.dp))
-                Text(it, style = MaterialTheme.typography.bodyMedium)
+            Row(Modifier.padding(vertical = 5.dp)) {
+                Icon(Icons.Default.Check, null, Modifier.size(20.dp), tint = Laranja)
+                Text(it, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium)
             }
         }
-        Spacer(Modifier.size(14.dp))
-        GradientButton("Montar meu plano", openGenerator, Modifier.fillMaxWidth(), Icons.Default.AutoAwesome)
+        GradientButton("Montar meu plano", openGenerator, Modifier.fillMaxWidth().padding(top = 12.dp))
     }
 }
 
+/** Próximo treino do plano, com o único botão principal da tela. */
 @Composable
-private fun PlanCard(p: TrainerStore.Plan, o: com.hiago.forja.repo.TrainerOverview?) {
+private fun NextWorkoutCard(next: Routine, o: TrainerOverview, active: Workout?, resume: (Long) -> Unit, start: (Map<Long, Double>) -> Unit) {
+    ForjaCard(border = BordaDestaque) {
+        Text("Próximo treino", style = Rotulo, color = LaranjaClaro)
+        Text(next.name, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Hint(countLabel(o.nextExercises.map { it.sets }), Modifier.padding(bottom = 14.dp))
+        if (active != null) GradientButton("Continuar treino aberto", { resume(active.id) }, Modifier.fillMaxWidth(), Icons.Default.PlayArrow)
+        else GradientButton(
+            "Começar com cargas sugeridas",
+            { start(o.nextExercises.associate { it.exerciseId to it.suggestion.weightKg }) },
+            Modifier.fillMaxWidth(), Icons.Default.PlayArrow,
+        )
+    }
+}
+
+private fun countLabel(setsPerExercise: List<Int>): String {
+    val count = setsPerExercise.size
+    val sets = setsPerExercise.sum()
+    return "$count ${if (count == 1) "exercício" else "exercícios"} · $sets ${if (sets == 1) "série" else "séries"}"
+}
+
+@Composable
+private fun PlanCard(p: TrainerStore.Plan, o: TrainerOverview) {
     val week = (((System.currentTimeMillis() - p.startedAt) / WEEK_MS) + 1).toInt()
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = BordaCard) {
-        Column(Modifier.padding(16.dp)) {
-            Text("PLANO ATIVO", style = Rotulo, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(p.split, style = MaterialTheme.typography.headlineSmall)
-            Text("${p.goal} · ${p.days}x por semana", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.size(12.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text("${week.coerceAtMost(p.weeks)}", style = NumeroGrande.copy(fontSize = 40.sp, lineHeight = 42.sp), color = MaterialTheme.colorScheme.primary)
-                Text("/${p.weeks} semanas", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp))
-                Spacer(Modifier.weight(1f))
-                if (o != null) Column(horizontalAlignment = Alignment.End) {
-                    Text("${o.workoutsDone}", style = NumeroGrande.copy(fontSize = 28.sp, lineHeight = 30.sp))
-                    Text("TREINOS NO PLANO", style = Rotulo.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    ForjaCard {
+        Row {
+            Column(Modifier.weight(1f)) {
+                Text("Semana do plano", style = Rotulo, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row {
+                    Text("${week.coerceAtMost(p.weeks)}", Modifier.alignByBaseline(), style = NumeroGrande.copy(fontSize = 28.sp, lineHeight = 32.sp))
+                    Text(" de ${p.weeks}", Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Spacer(Modifier.size(8.dp))
-            Box(Modifier.fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)) {
-                val frac = (week.toFloat() / p.weeks).coerceIn(0.02f, 1f)
-                Box(Modifier.fillMaxWidth(frac).height(8.dp).background(GradienteForja, CircleShape))
+            Column(horizontalAlignment = Alignment.End) {
+                Text("Treinos no plano", style = Rotulo, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${o.workoutsDone}", style = NumeroGrande.copy(fontSize = 28.sp, lineHeight = 32.sp))
             }
-            val tip = when {
-                week > p.weeks -> "Plano concluído! Refaça o plano para variar os exercícios e continuar evoluindo."
-                week % 4 == 0 -> "Semana de descarga: faça uma série a menos em cada exercício e não vá até a falha."
-                week == 1 -> "Semana 1: aprenda os exercícios e anote as cargas. A partir da próxima, o Trainer sugere a progressão."
-                else -> null
-            }
-            if (tip != null) Text(tip, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
+        ForjaProgress((week.toFloat() / p.weeks).coerceIn(0.02f, 1f), Modifier.padding(top = 8.dp))
+        val tip = when {
+            week > p.weeks -> "Plano concluído! Refaça o plano para variar os exercícios e continuar evoluindo."
+            week % 4 == 0 -> "Semana de descarga: faça uma série a menos em cada exercício e não vá até a falha."
+            week == 1 -> "Semana 1: aprenda os exercícios e anote as cargas. A partir da próxima, o Trainer sugere a progressão."
+            else -> ""
+        }
+        Hint(tip, Modifier.padding(top = 10.dp))
     }
 }
 
 @Composable
-private fun SuggestionRow(e: com.hiago.forja.repo.PlanExercise, onClick: () -> Unit) {
+private fun SuggestionRow(e: PlanExercise, onClick: () -> Unit) {
     val s = e.suggestion
     val (icon, color) = when (s.kind) {
         Progression.Kind.UP -> Icons.Default.ArrowUpward to Verde
-        Progression.Kind.MORE_REPS -> Icons.Default.Add to MaterialTheme.colorScheme.primary
+        Progression.Kind.MORE_REPS -> Icons.Default.Add to LaranjaClaro
         Progression.Kind.HOLD -> Icons.Default.Remove to MaterialTheme.colorScheme.onSurfaceVariant
-        Progression.Kind.DOWN -> Icons.Default.ArrowDownward to Color(0xFFFF6B6B)
-        Progression.Kind.NEW -> Icons.Default.FiberNew to Color(0xFF6FA8FF)
+        Progression.Kind.DOWN -> Icons.Default.ArrowDownward to Vermelho
+        Progression.Kind.NEW -> Icons.Outlined.AutoAwesome to Azul
     }
-    Card(
-        onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = BordaCard,
-    ) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            ExerciseThumb(e.name, e.group, 44.dp)
-            Spacer(Modifier.size(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(e.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                Text(
-                    "${e.sets} × ${e.range.ifBlank { "livre" }}  ·  última: ${s.last}",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                    Icon(icon, null, Modifier.size(16.dp), tint = color)
-                    Spacer(Modifier.size(4.dp))
-                    Text(s.text, style = MaterialTheme.typography.bodyMedium, color = color)
-                }
-            }
+    ExerciseRow(e.name, e.group, "${e.sets} × ${e.range.ifBlank { "livre" }} · ${if (s.kind == Progression.Kind.NEW) "sem histórico" else "última: ${s.last}"}", onClick = onClick, extra = {
+        Row(Modifier.padding(top = 2.dp)) {
+            Icon(icon, null, Modifier.padding(top = 2.dp).size(15.dp), tint = color)
+            Text(s.text, Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = color)
         }
-    }
+    })
 }
 
 @Composable
 private fun VolumeRow(group: String, planned: Int, done: Int) {
     val ideal = idealRange(group)
     val max = maxOf(planned, done, ideal.last + 4).toFloat()
-    val status = when {
-        planned < ideal.first -> "abaixo" to Color(0xFFFFB347)
-        planned > ideal.last -> "acima" to Color(0xFFFF6B6B)
+    val (status, color) = when {
+        planned < ideal.first -> "abaixo" to Ouro
+        planned > ideal.last -> "acima" to Vermelho
         else -> "ideal" to Verde
     }
-    Column {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(group, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Hint("$done de $planned séries")
+        Text(status, Modifier.padding(start = 10.dp).widthIn(min = 44.dp), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = color, textAlign = TextAlign.End)
+    }
+    Canvas(Modifier.fillMaxWidth().padding(top = 8.dp).height(10.dp)) {
+        val r = CornerRadius(4.dp.toPx())
+        val bar = Size(size.width, 8.dp.toPx())
+        val top = Offset(0f, 1.dp.toPx())
+        drawRoundRect(Campo, top, bar, r)
+        drawRoundRect(PlanoApagado, top, bar.copy(width = size.width * planned / max), r)
+        if (done > 0) drawRoundRect(Laranja, top, bar.copy(width = size.width * done / max), r)
+        for (mark in listOf(ideal.first, ideal.last)) {
+            val x = size.width * mark / max
+            drawLine(Color.White, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
+        }
+    }
+}
+
+private val PlanoApagado = Color(0xFF6E3710)
+
+@Composable
+private fun ProgramDayRow(d: PlanDay, isNext: Boolean, done: Boolean, onClick: () -> Unit) {
+    TextRow(d.routine.name, countLabel(d.items.map { it.sets }), onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(group, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            Text("$done/$planned séries", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.size(8.dp))
-            Text(status.first.uppercase(), style = Rotulo.copy(fontSize = 9.sp), color = status.second)
-        }
-        Spacer(Modifier.size(4.dp))
-        Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            // faixa recomendada
-            Row(Modifier.fillMaxWidth()) {
-                if (ideal.first > 0) Spacer(Modifier.weight(ideal.first / max))
-                Box(Modifier.weight((ideal.last - ideal.first).coerceAtLeast(1) / max).height(10.dp).background(Color(0x33FFFFFF)))
-                Spacer(Modifier.weight(((max - ideal.last).coerceAtLeast(0.01f)) / max))
+            if (done) {
+                Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = Verde)
+                Text("feito", Modifier.padding(start = 4.dp, end = 8.dp), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = Verde)
+            } else if (isNext) {
+                Text("próximo", Modifier.padding(end = 8.dp), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = LaranjaClaro)
             }
-            Box(Modifier.fillMaxWidth((planned / max).coerceIn(0f, 1f)).height(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)))
-            if (done > 0) Box(Modifier.fillMaxWidth((done / max).coerceIn(0f, 1f)).height(10.dp).clip(CircleShape).background(GradienteForja))
+            Chevron()
         }
     }
 }
 
 @Composable
-private fun ProgramDayCard(d: com.hiago.forja.repo.PlanDay, isNext: Boolean, done: Boolean, onClick: () -> Unit) {
-    Card(
-        onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        border = if (isNext) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)) else BordaCard,
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(d.routine.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), maxLines = 1)
-                when {
-                    done -> Icon(Icons.Default.Check, "Feito nesta semana", tint = Verde)
-                    isNext -> Text("PRÓXIMO", style = Rotulo.copy(fontSize = 10.sp), color = MaterialTheme.colorScheme.primary)
-                }
-            }
-            if (d.routine.notes.isNotBlank()) Text(
-                d.routine.notes, Modifier.padding(top = 4.dp, bottom = 6.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            d.items.forEach { e ->
-                Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ExerciseThumb(e.name, e.group, 38.dp)
-                    Spacer(Modifier.size(12.dp))
-                    Column {
-                        Text(e.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                        val reps = when {
-                            e.range.isBlank() -> ""
-                            e.range.contains("min") -> " · ${e.range}"
-                            else -> " · ${e.range} repetições"
-                        }
-                        Text(
-                            "${e.sets} ${if (e.sets == 1) "série" else "séries"}$reps",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+private fun ReorderSheet(routines: List<Routine>, onDismiss: () -> Unit, onSave: (List<Long>) -> Unit) {
+    val list = remember { mutableStateListOf<Routine>().apply { addAll(routines) } }
+    ForjaSheet("Reordenar treinos", onDismiss, subtitle = "O Trainer segue esta ordem para escolher o próximo") {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            list.forEachIndexed { i, r ->
+                if (i > 0) RowDivider()
+                TextRow("${i + 1}. ${r.name}", "") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SquareIconButton(Icons.Default.ArrowUpward, "Subir ${r.name}", { list.add(i - 1, list.removeAt(i)) }, enabled = i > 0)
+                        SquareIconButton(Icons.Default.ArrowDownward, "Descer ${r.name}", { list.add(i + 1, list.removeAt(i)) }, enabled = i < list.size - 1)
                     }
                 }
             }
         }
+        GradientButton("Salvar ordem", { onSave(list.map { it.id }) }, Modifier.fillMaxWidth().padding(top = 12.dp))
     }
-}
-
-@Composable
-private fun ReorderDialog(routines: List<com.hiago.forja.data.Routine>, onDismiss: () -> Unit, onSave: (List<Long>) -> Unit) {
-    val list = remember { mutableStateListOf<com.hiago.forja.data.Routine>().apply { addAll(routines) } }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Reordenar treinos") },
-        text = {
-            Column {
-                Text(
-                    "O Trainer segue esta ordem para escolher o próximo treino.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                list.forEachIndexed { i, r ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${i + 1}. ${r.name}", Modifier.weight(1f), maxLines = 1)
-                        IconButton(onClick = { if (i > 0) { val t = list[i - 1]; list[i - 1] = r; list[i] = t } }, enabled = i > 0) {
-                            Icon(Icons.Default.KeyboardArrowUp, "Subir")
-                        }
-                        IconButton(onClick = { if (i < list.size - 1) { val t = list[i + 1]; list[i + 1] = r; list[i] = t } }, enabled = i < list.size - 1) {
-                            Icon(Icons.Default.KeyboardArrowDown, "Descer")
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { onSave(list.map { it.id }) }) { Text("Salvar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    )
 }

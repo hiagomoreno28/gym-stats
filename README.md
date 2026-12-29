@@ -14,15 +14,16 @@ Cada push na branch `main` gera um APK novo automaticamente.
 ## Trazer o histórico do Hevy
 
 No Hevy: Perfil → Configurações → Exportar e importar dados → Exportar treinos.
-No Forja: Histórico → ícone de backup e importação → Escolher arquivo CSV.
+No Forja: Histórico → ícone de backup → Importar do Hevy → Escolher arquivo CSV.
 
 ## Funções
 
-- **Treino:** começar vazio ou a partir de uma rotina. Cargas e repetições vêm preenchidas com a última vez. Marque cada série como feita, e o timer de descanso dispara sozinho (vibra no fim). Toque no número da série para marcá-la como aquecimento (A).
+- **Treino:** começar vazio ou a partir de uma rotina. Cargas e repetições vêm preenchidas com a última vez. Marque cada série como feita, e o timer de descanso dispara sozinho (vibra no fim). Toque no número da série para mudar o tipo (aquecimento, falha, drop set).
 - **Rotinas:** lista de exercícios com número de séries. Qualquer treino do histórico pode virar rotina.
 - **Histórico:** todos os treinos, editáveis (corrigir carga, apagar série, adicionar exercício, renomear, excluir).
 - **Substituir exercício:** no menu ⋮ do exercício (treino ativo ou do histórico) e em cada item da rotina. Mantém posição, séries e metas; se parte das séries já foi feita, pergunta se elas ficam no exercício antigo.
 - **Exercícios:** lista com busca e grupos musculares. Criar, renomear, excluir ou juntar dois exercícios (útil depois de importar do Hevy). Os exercícios do Hevy entram já com o nome em português (tabela em `data/ExerciseNames.kt`).
+- **Calendário:** no Histórico ou tocando na meta da semana. É onde se ajustam a meta e o lembrete.
 - **Estatísticas:** volume por semana, treinos por semana, sequência de semanas, séries por grupo muscular, recordes e 1RM estimado por exercício, com gráfico de evolução.
 - **Backup completo:** um arquivo JSON com tudo (treinos, exercícios com notas e descanso, rotinas, medições, metas, lembrete, plano do Trainer, descanso padrão). Restaurar troca o conteúdo do app pelo do arquivo.
 - **Backup automático:** escolha uma pasta (de preferência uma que sincronize com a nuvem) e o Forja grava um backup completo por semana, guardando os 8 mais recentes.
@@ -46,7 +47,18 @@ Estrutura:
 - `stats/` – contas das estatísticas (o pesado é agregado direto no banco)
 - `MainViewModel.kt` – liga as telas aos repositórios
 - `ui/` – telas (treino, histórico, exercícios, estatísticas, rotinas, Trainer)
+- `ui/components/Kit.kt` – peças do padrão visual (veja abaixo)
 - `ui/demo/` – demonstração 3D dos exercícios (veja abaixo)
+
+### Padrão visual
+
+Toda tela é montada com as peças de `ui/components/Kit.kt` e as cores de `ui/theme/Theme.kt`:
+
+- um só botão em degradê por tela (`GradientButton`); as outras ações são botão cinza, link laranja ou ícone;
+- `TabHeader` nas cinco abas, `BackHeader` nas telas internas e `SectionTitle` nas seções;
+- exercício em lista é sempre `ExerciseRow`, com a miniatura 3D;
+- nada de diálogo no meio da tela: toda janela é um `ForjaSheet`, que sobe de baixo;
+- decimais com vírgula (`fmtKg`); só o CSV usa ponto (`fmtKgPonto`).
 
 ### Demonstração 3D
 

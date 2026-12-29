@@ -1,43 +1,33 @@
 package com.hiago.forja.ui.body
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.MonitorWeight
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,20 +36,36 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiago.forja.MainViewModel
 import com.hiago.forja.data.BodyLog
-import com.hiago.forja.fmtDate
+import com.hiago.forja.fmtDay
 import com.hiago.forja.fmtShort
 import com.hiago.forja.toLocalDate
+import com.hiago.forja.ui.components.BackHeader
+import com.hiago.forja.ui.components.Chevron
+import com.hiago.forja.ui.components.ChipRow
+import com.hiago.forja.ui.components.DangerButton
+import com.hiago.forja.ui.components.Delta
+import com.hiago.forja.ui.components.ForjaCard
+import com.hiago.forja.ui.components.ForjaField
+import com.hiago.forja.ui.components.ForjaSheet
+import com.hiago.forja.ui.components.GradientButton
+import com.hiago.forja.ui.components.Hint
 import com.hiago.forja.ui.components.LineChart
+import com.hiago.forja.ui.components.LinkButton
+import com.hiago.forja.ui.components.ListCardItem
+import com.hiago.forja.ui.components.PeriodPicker
+import com.hiago.forja.ui.components.SecondaryButton
 import com.hiago.forja.ui.components.SectionTitle
+import com.hiago.forja.ui.components.StatTile
+import com.hiago.forja.ui.components.TextRow
+import com.hiago.forja.ui.demo.ARM
+import com.hiago.forja.ui.demo.THIGH
+import com.hiago.forja.ui.theme.Laranja
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -68,9 +74,9 @@ import java.util.Locale
 import kotlin.math.abs
 
 /** Medida que pode ser vista no gráfico. */
-enum class Metric(val label: String, val unit: String, val get: (BodyLog) -> Double?) {
+enum class BodyMetric(val label: String, val unit: String, val get: (BodyLog) -> Double?) {
     WEIGHT("Peso", "kg", { it.weightKg }),
-    FAT("% gordura", "%", { it.bodyFat }),
+    FAT("Gordura", "%", { it.bodyFat }),
     LEAN("Massa magra", "kg", { b -> b.weightKg?.let { w -> b.bodyFat?.let { w * (1 - it / 100) } } }),
     WAIST("Cintura", "cm", { it.waist }),
     CHEST("Peito", "cm", { it.chest }),
@@ -84,7 +90,7 @@ fun fmt1(v: Double): String = String.format(Locale("pt", "BR"), "%.1f", v).remov
 private val ranges = listOf(30 to "1 mês", 90 to "3 meses", 180 to "6 meses", 365 to "1 ano", 0 to "Tudo")
 
 /** Valor mais recente e quanto mudou desde ~[days] dias atrás. */
-fun latestAndChange(logs: List<BodyLog>, metric: Metric, days: Int = 30): Pair<Double, Double?>? {
+fun latestAndChange(logs: List<BodyLog>, metric: BodyMetric, days: Int = 30): Pair<Double, Double?>? {
     val pts = logs.mapNotNull { l -> metric.get(l)?.let { l.date to it } }
     val last = pts.lastOrNull() ?: return null
     val cutoff = last.first - days * 86_400_000L
@@ -92,11 +98,10 @@ fun latestAndChange(logs: List<BodyLog>, metric: Metric, days: Int = 30): Pair<D
     return last.second to base?.let { last.second - it.second }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BodyScreen(vm: MainViewModel, onBack: () -> Unit) {
     val logs by vm.bodyLogs.collectAsStateWithLifecycle()
-    var metric by rememberSaveable { mutableStateOf(Metric.WEIGHT) }
+    var metric by rememberSaveable { mutableStateOf(BodyMetric.WEIGHT) }
     var rangeIdx by rememberSaveable { mutableIntStateOf(2) }
     var editing by remember { mutableStateOf<BodyLog?>(null) }
     var creating by remember { mutableStateOf(false) }
@@ -104,81 +109,55 @@ fun BodyScreen(vm: MainViewModel, onBack: () -> Unit) {
     val days = ranges[rangeIdx].first
     val cutoff = if (days == 0) Long.MIN_VALUE else System.currentTimeMillis() - days * 86_400_000L
     val pts = logs.filter { it.date >= cutoff }.mapNotNull { l -> metric.get(l)?.let { l.date to it } }
-    val weight = latestAndChange(logs, Metric.WEIGHT)
-    val fat = latestAndChange(logs, Metric.FAT)
-    val lean = latestAndChange(logs, Metric.LEAN)
+    val weight = latestAndChange(logs, BodyMetric.WEIGHT)
+    val fat = latestAndChange(logs, BodyMetric.FAT)
+    val lean = latestAndChange(logs, BodyMetric.LEAN)
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
-                title = { Text("Corpo") },
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { creating = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Registrar") })
+            BackHeader("Corpo", onBack) {
+                if (logs.isNotEmpty()) IconButton(onClick = { creating = true }) { Icon(Icons.Default.Add, "Novo registro", tint = Laranja) }
+            }
         },
     ) { pad ->
-        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            if (logs.isEmpty()) {
+                item {
+                    Text("Nenhum registro ainda", style = MaterialTheme.typography.titleLarge)
+                    Hint("Anote seu peso e, se quiser, gordura e medidas. Nenhum campo é obrigatório.", Modifier.padding(top = 4.dp, bottom = 16.dp))
+                    GradientButton("Fazer o primeiro registro", { creating = true }, Modifier.fillMaxWidth())
+                }
+                return@LazyColumn
+            }
             item {
-                if (logs.isEmpty()) {
-                    Text(
-                        "Registre seu peso e, se quiser, % de gordura e medidas (cintura, peito, braço, coxa, quadril). " +
-                            "Pode registrar só o que tiver; nenhum campo é obrigatório.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChangeTile("Peso", weight, " kg", upIsGood = null, Modifier.weight(1f).fillMaxHeight())
+                    ChangeTile("Gordura", fat, "%", upIsGood = false, Modifier.weight(1f).fillMaxHeight())
+                    ChangeTile("Massa magra", lean, " kg", upIsGood = true, Modifier.weight(1f).fillMaxHeight())
+                }
+                Hint("Variação dos últimos 30 dias", Modifier.padding(top = 8.dp))
+                SectionTitle("Evolução") { PeriodPicker(ranges.map { it.second }, rangeIdx) { rangeIdx = it } }
+                ChipRow(BodyMetric.entries.map { it.label }, metric.ordinal, { metric = BodyMetric.entries[it] })
+                ForjaCard(Modifier.padding(top = 10.dp)) {
+                    LineChart(
+                        values = pts.map { it.second },
+                        startLabel = pts.firstOrNull()?.let { fmtShort(it.first.toLocalDate()) } ?: "",
+                        endLabel = pts.lastOrNull()?.let { fmtShort(it.first.toLocalDate()) } ?: "",
+                        valueLabel = { "${fmt1(it)} ${metric.unit}" },
                     )
-                    Spacer(Modifier.size(12.dp))
-                    OutlinedButton(onClick = { creating = true }) { Text("Fazer o primeiro registro") }
-                    return@item
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChangeTile("Peso", weight, "kg", lowerIsGood = null, Modifier.weight(1f))
-                    ChangeTile("% gordura", fat, "%", lowerIsGood = true, Modifier.weight(1f))
-                    ChangeTile("Massa magra", lean, "kg", lowerIsGood = false, Modifier.weight(1f))
-                }
-                Text(
-                    "Variação dos últimos 30 dias",
-                    Modifier.padding(top = 4.dp),
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                SectionTitle("Evolução")
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(Metric.entries) { m -> FilterChip(selected = m == metric, onClick = { metric = m }, label = { Text(m.label) }) }
-                }
-                Spacer(Modifier.size(6.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(ranges.indices.toList()) { i -> FilterChip(selected = i == rangeIdx, onClick = { rangeIdx = i }, label = { Text(ranges[i].second) }) }
-                }
-                Spacer(Modifier.size(8.dp))
-                LineChart(
-                    values = pts.map { it.second },
-                    startLabel = pts.firstOrNull()?.let { fmtShort(it.first.toLocalDate()) } ?: "",
-                    endLabel = pts.lastOrNull()?.let { fmtShort(it.first.toLocalDate()) } ?: "",
-                    valueLabel = { "${fmt1(it)} ${metric.unit}" },
-                )
-                if (pts.size >= 2) {
-                    val d = pts.last().second - pts.first().second
-                    Text(
-                        (if (d > 0) "+" else if (d < 0) "−" else "") + "${fmt1(abs(d))} ${metric.unit} no período",
-                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                    if (pts.size >= 2) Text(
+                        "${signed(pts.last().second - pts.first().second)} ${metric.unit} no período",
+                        Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium,
                     )
+                    if (metric == BodyMetric.LEAN) Hint("Peso sem a gordura. Só aparece nos registros com os dois valores.", Modifier.padding(top = 4.dp))
                 }
-                if (metric == Metric.LEAN) Text(
-                    "Massa magra = peso × (1 − % gordura). Só aparece nos registros com os dois.",
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 SectionTitle("Registros")
             }
-            items(logs.reversed(), key = { it.id }) { l ->
-                Column(Modifier.fillMaxWidth().clickable { editing = l }.padding(vertical = 10.dp)) {
-                    Text(fmtDate(l.date), fontWeight = FontWeight.SemiBold)
-                    Text(
-                        summary(l).ifBlank { "–" },
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (l.notes.isNotBlank()) Text(l.notes, style = MaterialTheme.typography.bodySmall)
+            val recent = logs.reversed()
+            itemsIndexed(recent, key = { _, l -> l.id }) { i, l ->
+                ListCardItem(i == 0, i == recent.lastIndex) {
+                    TextRow(fmtDay(l.date), listOf(summary(l), l.notes).filter { it.isNotBlank() }.joinToString("\n").ifBlank { "–" }, { editing = l }) { Chevron() }
                 }
-                HorizontalDivider()
             }
         }
     }
@@ -203,31 +182,11 @@ private fun summary(l: BodyLog): String = listOfNotNull(
     l.hip?.let { "quadril ${fmt1(it)}" },
 ).joinToString(" · ")
 
+private fun signed(d: Double) = (if (d > 0) "+" else if (d < 0) "−" else "") + fmt1(abs(d))
+
 @Composable
-private fun ChangeTile(label: String, data: Pair<Double, Double?>?, unit: String, lowerIsGood: Boolean?, modifier: Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard) {
-        Column(Modifier.padding(12.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(data?.let { "${fmt1(it.first)} $unit" } ?: "–", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            data?.second?.let { d ->
-                val good = when {
-                    d == 0.0 || lowerIsGood == null -> null
-                    lowerIsGood -> d < 0
-                    else -> d > 0
-                }
-                Text(
-                    (if (d > 0) "+" else if (d < 0) "−" else "") + "${fmt1(abs(d))} $unit",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = when (good) {
-                        true -> Color(0xFF3DDC84)
-                        false -> Color(0xFFFF6B6B)
-                        null -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-        }
-    }
-}
+private fun ChangeTile(label: String, data: Pair<Double, Double?>?, unit: String, upIsGood: Boolean?, modifier: Modifier) =
+    StatTile(label, data?.let { "${fmt1(it.first)}$unit" } ?: "–", modifier, data?.second?.let { d -> Delta.of(d, upIsGood) { "${fmt1(it)}$unit" } })
 
 /** Data salva ao meio-dia local, para não "pular" de dia com fuso horário. */
 private fun noon(date: LocalDate) = date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -248,33 +207,19 @@ private fun BodyLogDialog(initial: BodyLog?, onDismiss: () -> Unit, onSave: (Bod
     var notes by remember { mutableStateOf(initial?.notes ?: "") }
     fun num(t: String) = t.replace(',', '.').trim().toDoubleOrNull()
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Novo registro" else "Editar registro") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedButton(onClick = { pickDate = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(fmtDate(noon(date)))
-                }
-                Spacer(Modifier.size(8.dp))
-                NumField("Peso (kg)", weight) { weight = it }
-                NumField("% de gordura", fat) { fat = it }
-                Text("Medidas (cm)", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumField("Cintura", waist, Modifier.weight(1f)) { waist = it }
-                    NumField("Peito", chest, Modifier.weight(1f)) { chest = it }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumField("Braço", arm, Modifier.weight(1f)) { arm = it }
-                    NumField("Coxa", thigh, Modifier.weight(1f)) { thigh = it }
-                }
-                NumField("Quadril", hip) { hip = it }
-                OutlinedTextField(notes, { notes = it }, label = { Text("Anotações") }, modifier = Modifier.fillMaxWidth())
-                if (onDelete != null) TextButton(onClick = onDelete) { Text("Apagar registro", color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
+    ForjaSheet(if (initial == null) "Novo registro" else "Editar registro", onDismiss) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SecondaryButton(fmtDay(noon(date)), { pickDate = true }, Modifier.fillMaxWidth(), Icons.Outlined.CalendarMonth)
+            FieldPair { NumField("Peso (kg)", weight, Modifier.weight(1f)) { weight = it }; NumField("Gordura (%)", fat, Modifier.weight(1f)) { fat = it } }
+            FieldPair { NumField("Cintura (cm)", waist, Modifier.weight(1f)) { waist = it }; NumField("Peito (cm)", chest, Modifier.weight(1f)) { chest = it } }
+            FieldPair { NumField("Braço (cm)", arm, Modifier.weight(1f)) { arm = it }; NumField("Coxa (cm)", thigh, Modifier.weight(1f)) { thigh = it } }
+            FieldPair { NumField("Quadril (cm)", hip, Modifier.weight(1f)) { hip = it }; ForjaField("Anotações", notes, { notes = it }, Modifier.weight(1f)) }
+            Hint("Preencha só o que tiver.")
+        }
+        val filled = listOf(weight, fat, waist, chest, arm, thigh, hip).any { num(it) != null } || notes.isNotBlank()
+        GradientButton(
+            "Salvar",
+            {
                 onSave(
                     BodyLog(
                         id = initial?.id ?: 0, date = noon(date),
@@ -282,10 +227,11 @@ private fun BodyLogDialog(initial: BodyLog?, onDismiss: () -> Unit, onSave: (Bod
                         arm = num(arm), thigh = num(thigh), hip = num(hip), notes = notes.trim(),
                     ),
                 )
-            }) { Text("Salvar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    )
+            },
+            Modifier.fillMaxWidth().padding(top = 12.dp), enabled = filled,
+        )
+        if (onDelete != null) DangerButton("Apagar registro", onDelete, Modifier.fillMaxWidth().padding(top = 4.dp))
+    }
 
     if (pickDate) {
         val state = rememberDatePickerState(
@@ -294,55 +240,27 @@ private fun BodyLogDialog(initial: BodyLog?, onDismiss: () -> Unit, onSave: (Bod
         DatePickerDialog(
             onDismissRequest = { pickDate = false },
             confirmButton = {
-                TextButton(onClick = {
+                LinkButton("Escolher", {
                     state.selectedDateMillis?.let { date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
                     pickDate = false
-                }) { Text("OK") }
+                })
             },
-            dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Cancelar") } },
+            dismissButton = { LinkButton("Cancelar", { pickDate = false }) },
         ) { DatePicker(state) }
     }
 }
 
 @Composable
-private fun NumField(label: String, value: String, modifier: Modifier = Modifier.fillMaxWidth(), onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { if (it.matches(Regex("\\d{0,3}([.,]\\d{0,2})?"))) onChange(it) },
-        label = { Text(label) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = modifier,
-    )
-}
+private fun FieldPair(content: @Composable RowScope.() -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
 
-/** Cartão resumido para a aba Estatísticas. */
 @Composable
-fun BodySummaryCard(vm: MainViewModel, open: () -> Unit) {
-    val logs by vm.bodyLogs.collectAsStateWithLifecycle()
-    val w = latestAndChange(logs, Metric.WEIGHT)
-    Card(
-        Modifier.fillMaxWidth().clickable(onClick = open),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard,
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.MonitorWeight, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.size(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Corpo", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (w == null) Text("Registrar peso e medidas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                else {
-                    Text("${fmt1(w.first)} kg", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    w.second?.let { d ->
-                        Text(
-                            (if (d > 0) "+" else if (d < 0) "−" else "") + "${fmt1(abs(d))} kg em 30 dias",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            Text("Ver ›", color = MaterialTheme.colorScheme.primary)
-        }
-    }
-}
+private fun NumField(label: String, value: String, modifier: Modifier, onChange: (String) -> Unit) = ForjaField(
+    label, value, { if (it.matches(Regex("\\d{0,3}([.,]\\d{0,2})?"))) onChange(it) }, modifier,
+    keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+)
 
+/** Resumo em uma linha para a aba Estatísticas. */
+fun bodySummary(logs: List<BodyLog>): String {
+    val (last, change) = latestAndChange(logs, BodyMetric.WEIGHT) ?: return "Registrar peso e medidas"
+    return "${fmt1(last)} kg" + (change?.let { " · ${signed(it)} kg em 30 dias" } ?: "")
+}

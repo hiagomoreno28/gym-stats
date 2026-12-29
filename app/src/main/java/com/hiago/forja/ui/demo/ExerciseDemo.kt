@@ -2,20 +2,16 @@ package com.hiago.forja.ui.demo
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -34,11 +30,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
+import com.hiago.forja.ui.components.ForjaSheet
+import com.hiago.forja.ui.components.Hint
+import com.hiago.forja.ui.theme.CantoPequeno
+import com.hiago.forja.ui.theme.Linha
 
 /**
  * Demonstração 3D do exercício: corpo humano em movimento com os músculos trabalhados em laranja.
@@ -68,12 +67,12 @@ fun ExerciseDemo(name: String, group: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Miniatura parada (perto do fim do movimento) num círculo. */
+/** Miniatura parada (perto do fim do movimento) num quadrado de cantos arredondados. */
 @Composable
-fun ExerciseThumb(name: String, group: String, size: Dp, background: Color = MaterialTheme.colorScheme.surfaceVariant) {
+fun ExerciseThumb(name: String, group: String, size: Dp, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }
-    Box(Modifier.size(size).clip(CircleShape).background(background)) {
+    Box(modifier.size(size).clip(CantoPequeno).background(Color(0xFF17171B)).border(1.dp, Linha, CantoPequeno)) {
         key(name, group, px) {
             val image by produceState(DemoEngine.cachedThumb(name, group, px)) {
                 if (value == null) value = DemoEngine.thumb(context, name, group, px)
@@ -83,21 +82,11 @@ fun ExerciseThumb(name: String, group: String, size: Dp, background: Color = Mat
     }
 }
 
-/** Demonstração grande num diálogo (usada na tela de treino). */
+/** Demonstração grande numa janela (usada na tela de treino). */
 @Composable
 fun ExerciseDemoDialog(name: String, group: String, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-            Column(Modifier.padding(16.dp)) {
-                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                ExerciseDemo(name, group, Modifier.fillMaxWidth().height(340.dp))
-                Text(
-                    "Arraste para os lados para girar",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Fechar") }
-            }
-        }
+    ForjaSheet(name, onDismiss, subtitle = group) {
+        ExerciseDemo(name, group, Modifier.fillMaxWidth().height(340.dp))
+        Hint("Arraste para os lados para girar", Modifier.fillMaxWidth().padding(top = 8.dp), align = TextAlign.Center)
     }
 }

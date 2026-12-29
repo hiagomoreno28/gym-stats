@@ -13,8 +13,9 @@ class FormatTest {
 
     @Test fun fmtKg_semZerosInuteis() {
         assertEquals("80", fmtKg(80.0))
-        assertEquals("82.5", fmtKg(82.5))
-        assertEquals("10.3", fmtKg(10.25 + 0.05))
+        assertEquals("82,5", fmtKg(82.5))
+        assertEquals("10,3", fmtKg(10.25 + 0.05))
+        assertEquals("82.5", fmtKgPonto(82.5))
     }
 
     @Test fun fmtDuration_horasEMinutos() {

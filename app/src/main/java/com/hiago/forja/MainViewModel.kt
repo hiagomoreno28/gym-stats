@@ -79,7 +79,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- Estatísticas (agregadas no banco) ----------------
     val workoutStats = dao.workoutStats().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val exerciseRecords = dao.exerciseRecords().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     fun exerciseStats(from: Long, to: Long): Flow<List<ExerciseStat>> = dao.exerciseStats(from, to)
 
     /** Recordes com data, melhores marcas e exercícios estagnados. Calculado fora da thread da tela. */
@@ -277,6 +276,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         offerUndo("$oldName substituído") { routinesRepo.replaceExercise(routineId, itemId, oldId) }
     }
     fun moveRoutineItem(routineId: Long, index: Int, delta: Int) = viewModelScope.launch { routinesRepo.moveItem(routineId, index, delta) }
+    fun reorderRoutine(routineId: Long, ids: List<Long>) = viewModelScope.launch { routinesRepo.reorder(routineId, ids) }
     fun updateRoutineItem(item: RoutineExercise) = viewModelScope.launch { routinesRepo.updateItem(item) }
 
     // ---------------- Gerador e Trainer ----------------
