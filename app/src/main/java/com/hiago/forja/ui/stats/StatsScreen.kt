@@ -1,80 +1,75 @@
 package com.hiago.forja.ui.stats
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiago.forja.MainViewModel
 import com.hiago.forja.data.ExerciseStat
-import com.hiago.forja.stats.StatsCalc
-import com.hiago.forja.fmtDate
+import com.hiago.forja.fmtDay
 import com.hiago.forja.fmtDuration
-import com.hiago.forja.fmtKg
 import com.hiago.forja.fmtShort
 import com.hiago.forja.fmtVolume
+import com.hiago.forja.stats.StatsCalc
+import com.hiago.forja.ui.body.bodySummary
+import com.hiago.forja.ui.components.Chevron
 import com.hiago.forja.ui.components.BarChart
-import com.hiago.forja.ui.demo.ExerciseThumb
+import com.hiago.forja.ui.components.ChipRow
+import com.hiago.forja.ui.components.Delta
+import com.hiago.forja.ui.components.ExerciseRow
+import com.hiago.forja.ui.components.ForjaCard
+import com.hiago.forja.ui.components.Hint
+import com.hiago.forja.ui.components.LinkButton
+import com.hiago.forja.ui.components.ListCard
+import com.hiago.forja.ui.components.ListCardItem
+import com.hiago.forja.ui.components.Metric
+import com.hiago.forja.ui.components.OptionRow
+import com.hiago.forja.ui.components.PeriodPicker
 import com.hiago.forja.ui.components.RadarChart
+import com.hiago.forja.ui.components.RowDivider
 import com.hiago.forja.ui.components.SectionTitle
 import com.hiago.forja.ui.components.StatTile
+import com.hiago.forja.ui.components.TabHeader
+import com.hiago.forja.ui.theme.Laranja
 import com.hiago.forja.weekStart
 import java.time.LocalDate
-import kotlin.math.abs
 
 private data class Period(val days: Int, val label: String)
 
 private val periods = listOf(
-    Period(7, "Últimos 7 dias"),
-    Period(30, "Últimos 30 dias"),
-    Period(90, "Últimos 3 meses"),
-    Period(180, "Últimos 6 meses"),
-    Period(365, "Último ano"),
+    Period(7, "7 dias"),
+    Period(30, "30 dias"),
+    Period(90, "3 meses"),
+    Period(180, "6 meses"),
+    Period(365, "1 ano"),
 )
 
 /** Eixos do radar e quais grupos do app entram em cada um. */
@@ -87,20 +82,17 @@ private val radarAxes = listOf(
     "Pernas" to setOf("Pernas"),
 )
 
-private val groupColors = mapOf(
-    "Peito" to Color(0xFFFF7A1A), "Costas" to Color(0xFF4F8DFF), "Ombros" to Color(0xFFB07CFF),
-    "Bíceps" to Color(0xFFFF5C8A), "Tríceps" to Color(0xFFFFC23D), "Pernas" to Color(0xFF3DDC84),
-    "Abdômen" to Color(0xFF34D1C9), "Cardio" to Color(0xFFFF6B6B),
-)
+private val weekOptions = listOf(8, 12, 26, 52)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsScreen(vm: MainViewModel, openExercise: (Long) -> Unit, openBody: () -> Unit = {}, openRecords: () -> Unit = {}) {
     val stats by vm.workoutStats.collectAsStateWithLifecycle()
-    val records by vm.exerciseRecords.collectAsStateWithLifecycle()
+    val bodyLogs by vm.bodyLogs.collectAsStateWithLifecycle()
+    val days by vm.workoutDays.collectAsStateWithLifecycle()
+    val overview by produceState<MainViewModel.ProgressOverview?>(null, days) { value = vm.progressOverview() }
     var weeks by rememberSaveable { mutableIntStateOf(12) }
     var periodIdx by rememberSaveable { mutableIntStateOf(1) }
-    var periodMenu by remember { mutableStateOf(false) }
+    var weekMetric by rememberSaveable { mutableIntStateOf(0) }
     var showAllTop by remember { mutableStateOf(false) }
     val period = periods[periodIdx]
 
@@ -127,173 +119,95 @@ fun StatsScreen(vm: MainViewModel, openExercise: (Long) -> Unit, openBody: () ->
     val byWeekVolume = remember(stats) { StatsCalc.volumeByWeek(stats) }
     val workoutsByWeek = remember(stats) { StatsCalc.workoutsByWeek(stats) }
     val streak = remember(workoutsByWeek) { StatsCalc.weekStreak(workoutsByWeek, today) }
-    val labels = weekStarts.mapIndexed { i, d -> if (i % 3 == (weeks - 1) % 3) fmtShort(d) else "" }
+    val labels = weekStarts.mapIndexed { i, d -> if (i == 0 || i == weeks - 1 || i == weeks / 3 || i == 2 * weeks / 3) fmtShort(d) else "" }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Estatísticas", style = MaterialTheme.typography.headlineMedium) }) }) { pad ->
-        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp)) {
+    Scaffold(topBar = { TabHeader("Estatísticas", "Comparado com o período anterior") }) { pad ->
+        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            if (stats.isNotEmpty()) item {
+                ChipRow(periods.map { it.label }, periodIdx, { periodIdx = it })
+                Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatTile("Treinos", curTotals.workouts.toString(), Modifier.weight(1f).fillMaxHeight(), Delta.of((curTotals.workouts - prevTotals.workouts).toDouble(), true) { it.toInt().toString() })
+                        StatTile("Duração", fmtDuration(curTotals.durationMs), Modifier.weight(1f).fillMaxHeight(), Delta.of((curTotals.durationMs - prevTotals.durationMs).toDouble(), true) { fmtDuration(it.toLong()) })
+                    }
+                    Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatTile("Volume", fmtVolume(curTotals.volume), Modifier.weight(1f).fillMaxHeight(), Delta.of(curTotals.volume - prevTotals.volume, true) { fmtVolume(it) })
+                        StatTile("Séries", curTotals.sets.toString(), Modifier.weight(1f).fillMaxHeight(), Delta.of((curTotals.sets - prevTotals.sets).toDouble(), true) { it.toInt().toString() })
+                    }
+                }
+            }
             item {
-                com.hiago.forja.ui.body.BodySummaryCard(vm, openBody)
-                Spacer(Modifier.size(12.dp))
+                ListCard {
+                    OptionRow(Icons.Outlined.MonitorWeight, "Corpo", bodySummary(bodyLogs), onClick = openBody) { Chevron() }
+                    if (stats.isNotEmpty()) {
+                        RowDivider()
+                        OptionRow(Icons.Outlined.EmojiEvents, "Recordes", recordsSummary(overview), onClick = openRecords) { Chevron() }
+                    }
+                }
             }
             if (stats.isEmpty()) {
-                item {
-                    Text(
-                        "Suas estatísticas aparecem aqui depois do primeiro treino finalizado (ou depois de importar o histórico do Hevy).",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                item { Hint("Suas estatísticas aparecem aqui depois do primeiro treino finalizado, ou depois de importar o histórico do Hevy.", Modifier.padding(top = 16.dp)) }
                 return@LazyColumn
             }
 
-            // ---------- Seletor de período ----------
-            item {
-                Box(Modifier.fillMaxWidth()) {
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(14.dp))
-                            .border(com.hiago.forja.ui.theme.BordaCard, RoundedCornerShape(14.dp))
-                            .clickable { periodMenu = true }
-                            .padding(vertical = 14.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(period.label.uppercase(), style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, letterSpacing = 1.sp))
-                        Spacer(Modifier.size(6.dp))
-                        Icon(Icons.Default.KeyboardArrowDown, null)
-                    }
-                    DropdownMenu(expanded = periodMenu, onDismissRequest = { periodMenu = false }) {
-                        periods.forEachIndexed { i, p ->
-                            DropdownMenuItem(text = { Text(p.label) }, onClick = { periodIdx = i; periodMenu = false })
-                        }
-                    }
-                }
-            }
-
-            // ---------- Distribuição muscular ----------
             item {
                 SectionTitle("Distribuição muscular")
-                Text(
-                    "Séries por grupo muscular, comparando com o período anterior de mesmo tamanho.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                RadarChart(
-                    axes = radarAxes.map { it.first },
-                    current = radarValues(curEx),
-                    previous = radarValues(prevEx),
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    LegendDot(MaterialTheme.colorScheme.primary, "Atual")
-                    Spacer(Modifier.size(16.dp))
-                    LegendDot(Color(0xFF9A9AA0), "Anterior")
-                }
-                Spacer(Modifier.size(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DeltaTile("Treinos", curTotals.workouts.toString(), (curTotals.workouts - prevTotals.workouts).toDouble(), { it.toInt().toString() }, Modifier.weight(1f))
-                    DeltaTile("Duração", fmtDuration(curTotals.durationMs), (curTotals.durationMs - prevTotals.durationMs).toDouble(), { fmtDuration(it.toLong()) }, Modifier.weight(1f))
-                }
-                Spacer(Modifier.size(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DeltaTile("Volume", fmtVolume(curTotals.volume), curTotals.volume - prevTotals.volume, { fmtVolume(it) }, Modifier.weight(1f))
-                    DeltaTile("Séries", curTotals.sets.toString(), (curTotals.sets - prevTotals.sets).toDouble(), { it.toInt().toString() }, Modifier.weight(1f))
-                }
-                SectionTitle("Principais exercícios")
-                if (topExercises.isEmpty()) Text("Nenhum treino neste período.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            items(if (showAllTop) topExercises else topExercises.take(6), key = { "top-${it.exerciseId}" }) { t ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { openExercise(t.exerciseId) }.padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val c = groupColors[t.muscleGroup] ?: MaterialTheme.colorScheme.outline
-                    ExerciseThumb(t.name, t.muscleGroup, 52.dp, background = c.copy(alpha = 0.18f))
-                    Spacer(Modifier.size(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(t.name, style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            "${t.times} ${if (t.times == 1) "vez" else "vezes"} · ${t.sets} séries",
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                ForjaCard {
+                    RadarChart(axes = radarAxes.map { it.first }, current = radarValues(curEx), previous = radarValues(prevEx))
+                    Row(Modifier.align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        Legend(dashed = false, "Atual")
+                        Legend(dashed = true, "Anterior")
                     }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                HorizontalDivider()
-            }
-            if (topExercises.size > 6) item {
-                TextButton(onClick = { showAllTop = !showAllTop }) {
-                    Text(if (showAllTop) "Mostrar menos" else "Ver todos (${topExercises.size})")
-                }
-            }
 
-            // ---------- Semanas ----------
-            item {
-                SectionTitle("Por semana")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    listOf(8, 12, 26, 52).forEach { n ->
-                        FilterChip(selected = weeks == n, onClick = { weeks = n }, label = { Text("$n sem") })
+                SectionTitle("Por semana") { PeriodPicker(weekOptions.map { "$it semanas" }, weekOptions.indexOf(weeks)) { weeks = weekOptions[it] } }
+                ChipRow(listOf("Volume", "Treinos"), weekMetric, { weekMetric = it })
+                ForjaCard(Modifier.padding(top = 10.dp)) {
+                    val values = weekStarts.map { if (weekMetric == 0) byWeekVolume[it] ?: 0.0 else (workoutsByWeek[it] ?: 0).toDouble() }
+                    val fmt = { v: Double -> if (weekMetric == 0) fmtVolume(v) else v.toInt().toString() }
+                    Row {
+                        Metric("Nesta semana", fmt(values.last()), Modifier.weight(1f), size = 26)
+                        Metric("Semanas seguidas", streak.toString(), size = 26)
                     }
+                    Hint("Maior semana: ${fmt(values.max())}", Modifier.padding(top = 10.dp, bottom = 6.dp))
+                    BarChart(values, labels)
                 }
-                Spacer(Modifier.size(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatTile("Volume nesta semana", fmtVolume(byWeekVolume[thisWeek] ?: 0.0), Modifier.weight(1f))
-                    StatTile("Semanas seguidas", streak.toString(), Modifier.weight(1f))
-                }
-                SectionTitle("Volume por semana")
-                BarChart(weekStarts.map { byWeekVolume[it] ?: 0.0 }, labels, valueLabel = { fmtVolume(it) })
-                SectionTitle("Treinos por semana")
-                BarChart(weekStarts.map { (workoutsByWeek[it] ?: 0).toDouble() }, labels, valueLabel = { it.toInt().toString() })
-                SectionTitle("Recordes por exercício")
-                TextButton(onClick = openRecords) { Text("Ver recordes com datas e exercícios estagnados") }
-                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                    Text("Exercício", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Carga", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("1RM est.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                SectionTitle("Mais treinados")
+                if (topExercises.isEmpty()) Hint("Nenhum treino neste período.")
+            }
+            val top = if (showAllTop) topExercises else topExercises.take(6)
+            val more = topExercises.size > 6
+            itemsIndexed(top, key = { _, t -> "top-${t.exerciseId}" }) { i, t ->
+                ListCardItem(i == 0, i == top.lastIndex && !more) {
+                    ExerciseRow(t.name, t.muscleGroup, "${t.times} ${if (t.times == 1) "vez" else "vezes"} · ${t.sets} séries", onClick = { openExercise(t.exerciseId) }) { Chevron() }
                 }
             }
-            items(records, key = { "rec-${it.exerciseId}" }) { r ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { openExercise(r.exerciseId) }.padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(r.name, maxLines = 1)
-                        Text("último: ${fmtDate(r.lastDate)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text("${fmtKg(r.bestKg)} kg", Modifier.padding(horizontal = 8.dp), fontWeight = FontWeight.SemiBold)
-                    Text("${fmtKg(Math.round(r.best1rm * 10) / 10.0)} kg", color = MaterialTheme.colorScheme.primary)
+            if (more) item {
+                ListCardItem(first = false, last = true) {
+                    LinkButton(if (showAllTop) "Mostrar menos" else "Ver todos (${topExercises.size})", { showAllTop = !showAllTop }, Modifier.fillMaxWidth())
                 }
-                HorizontalDivider()
             }
         }
     }
 }
 
+private fun recordsSummary(o: MainViewModel.ProgressOverview?): String {
+    if (o == null) return ""
+    val last = o.events.lastOrNull()
+    val recent = last?.let { l -> o.events.count { it.workoutId == l.workoutId } } ?: 0
+    return listOfNotNull(
+        last?.let { "$recent ${if (recent == 1) "novo" else "novos"} em ${fmtDay(it.date).substringAfter(", ")}" },
+        o.stalls.size.takeIf { it > 0 }?.let { "$it ${if (it == 1) "exercício estagnado" else "exercícios estagnados"}" },
+    ).joinToString(" · ").ifBlank { "Suas melhores marcas" }
+}
+
 @Composable
-private fun LegendDot(color: Color, label: String) {
+private fun Legend(dashed: Boolean, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).background(color, CircleShape))
-        Spacer(Modifier.size(6.dp))
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** Card com valor do período e diferença em relação ao período anterior. */
-@Composable
-private fun DeltaTile(label: String, value: String, delta: Double, fmt: (Double) -> String, modifier: Modifier = Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard) {
-        Column(Modifier.padding(14.dp)) {
-            Text(label.uppercase(), style = com.hiago.forja.ui.theme.Rotulo, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = com.hiago.forja.ui.theme.NumeroGrande.copy(fontSize = 30.sp, lineHeight = 32.sp), maxLines = 1)
-            val up = delta > 0
-            val color = when {
-                delta > 0 -> Color(0xFF3DDC84)
-                delta < 0 -> Color(0xFFFF6B6B)
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (delta != 0.0) Icon(if (up) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward, null, Modifier.size(16.dp), tint = color)
-                Text(if (delta == 0.0) "igual" else fmt(abs(delta)), style = MaterialTheme.typography.bodyMedium, color = color)
-            }
-        }
+        if (dashed) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            repeat(2) { Box(Modifier.size(width = 7.dp, height = 2.dp).background(MaterialTheme.colorScheme.onSurfaceVariant)) }
+        } else Box(Modifier.size(width = 16.dp, height = 3.dp).background(Laranja))
+        Hint(label, Modifier.padding(start = 6.dp))
     }
 }

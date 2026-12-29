@@ -9,7 +9,11 @@ import java.util.Locale
 
 val PtBr: Locale = Locale("pt", "BR")
 
-fun fmtKg(kg: Double): String =
+/** Carga para mostrar na tela, com vírgula: 77,5. */
+fun fmtKg(kg: Double): String = fmtKgPonto(kg).replace('.', ',')
+
+/** Carga para arquivos (CSV), com ponto: 77.5. */
+fun fmtKgPonto(kg: Double): String =
     if (kg % 1.0 == 0.0) kg.toLong().toString() else String.format(Locale.US, "%.1f", kg).trimEnd('0').trimEnd('.')
 
 fun fmtVolume(kg: Double): String = when {
@@ -34,11 +38,20 @@ fun fmtClock(seconds: Long): String {
 
 fun Long.toLocalDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()
 
+private val dayFmt = DateTimeFormatter.ofPattern("EEE, d 'de' MMM", PtBr)
+private val dayYearFmt = DateTimeFormatter.ofPattern("EEE, d 'de' MMM 'de' yyyy", PtBr)
 private val dateFmt = DateTimeFormatter.ofPattern("EEE, d 'de' MMM 'de' yyyy", PtBr)
 private val shortFmt = DateTimeFormatter.ofPattern("d/MM", PtBr)
 private val timeFmt = DateTimeFormatter.ofPattern("HH:mm", PtBr)
 
 fun fmtDate(ms: Long): String = dateFmt.format(ms.toLocalDate()).replaceFirstChar { it.uppercase() }
+
+/** Data curta para listas: "Qui, 17 de dez"; com o ano só quando não é o atual. */
+fun fmtDay(ms: Long): String {
+    val d = ms.toLocalDate()
+    val f = if (d.year == LocalDate.now().year) dayFmt else dayYearFmt
+    return f.format(d).replace(".", "").replaceFirstChar { it.uppercase() }
+}
 fun fmtShort(date: LocalDate): String = shortFmt.format(date)
 fun fmtTime(ms: Long): String = timeFmt.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
 

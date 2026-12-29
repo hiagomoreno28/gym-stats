@@ -1,40 +1,47 @@
 package com.hiago.forja.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Sports
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material.icons.filled.Sports
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.runtime.remember
-import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -45,16 +52,22 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.hiago.forja.MainViewModel
+import com.hiago.forja.ui.calendar.CalendarScreen
+import com.hiago.forja.ui.components.BarraFundo
+import com.hiago.forja.ui.components.ForjaSnackbarHost
 import com.hiago.forja.ui.exercises.ExerciseDetailScreen
 import com.hiago.forja.ui.exercises.ExercisesScreen
 import com.hiago.forja.ui.history.HistoryScreen
 import com.hiago.forja.ui.history.ImportExportScreen
 import com.hiago.forja.ui.routines.RoutineEditorScreen
 import com.hiago.forja.ui.stats.StatsScreen
+import com.hiago.forja.ui.theme.Laranja
+import com.hiago.forja.ui.theme.LaranjaApagado
+import com.hiago.forja.ui.theme.Linha
 import com.hiago.forja.ui.workout.WorkoutEditorScreen
 import com.hiago.forja.ui.workout.WorkoutHomeScreen
-import com.hiago.forja.ui.calendar.CalendarScreen
 import com.hiago.forja.ui.workout.WorkoutSummaryScreen
+import kotlinx.coroutines.flow.collectLatest
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
@@ -105,35 +118,8 @@ fun ForjaNav() {
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            if (showBar) Column {
-                HorizontalDivider(color = com.hiago.forja.ui.theme.Linha)
-                NavigationBar(containerColor = androidx.compose.ui.graphics.Color(0xFF0E0E11), tonalElevation = 0.dp) {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = current == tab.route,
-                            onClick = { nav.goTab(tab.route) },
-                            icon = { Icon(tab.icon, null) },
-                            label = {
-                                Text(
-                                    tab.label, maxLines = 1, softWrap = false,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, letterSpacing = 0.sp),
-                                    fontWeight = if (current == tab.route) FontWeight.SemiBold else FontWeight.Medium,
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                                indicatorColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                        )
-                    }
-                }
-            }
-        },
+        snackbarHost = { ForjaSnackbarHost(snackbar) },
+        bottomBar = { if (showBar) TabBar(current) { nav.goTab(it) } },
     ) { inner ->
         Box(Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner)) {
             NavHost(nav, startDestination = "home") {
@@ -220,6 +206,34 @@ fun ForjaNav() {
                 }
                 composable(Routes.IMPORT) {
                     ImportExportScreen(vm, onBack = { nav.popBackStack() })
+                }
+            }
+        }
+    }
+}
+
+/** Barra das cinco abas. A aba aberta fica em laranja escuro, para não competir com o botão principal. */
+@Composable
+private fun TabBar(current: String?, onSelect: (String) -> Unit) {
+    Column(Modifier.background(BarraFundo)) {
+        HorizontalDivider(color = Linha)
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 2.dp, vertical = 8.dp).selectableGroup()) {
+            tabs.forEach { tab ->
+                val on = current == tab.route
+                val color = if (on) Laranja else MaterialTheme.colorScheme.onSurfaceVariant
+                Column(
+                    Modifier.weight(1f).selectable(on, role = Role.Tab) { onSelect(tab.route) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier.size(width = 52.dp, height = 30.dp).background(if (on) LaranjaApagado else Color.Transparent, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(tab.icon, null, Modifier.size(22.dp), tint = color) }
+                    Text(
+                        tab.label, Modifier.padding(top = 2.dp), color = color, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
+                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.sp),
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                    )
                 }
             }
         }
