@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiago.forja.MainViewModel
 import com.hiago.forja.data.RecordType
-import com.hiago.forja.fmtDay
+import com.hiago.forja.fmtDayMonth
 import com.hiago.forja.fmtKg
 import com.hiago.forja.fmtVolume
 import com.hiago.forja.ui.components.BackHeader
@@ -40,6 +40,7 @@ import com.hiago.forja.ui.components.Hint
 import com.hiago.forja.ui.components.LinkButton
 import com.hiago.forja.ui.components.ListCardItem
 import com.hiago.forja.ui.components.SectionTitle
+import com.hiago.forja.ui.components.telaEstreita
 import com.hiago.forja.ui.exercises.StallCard
 import com.hiago.forja.ui.theme.NumeroGrande
 import com.hiago.forja.ui.theme.Ouro
@@ -76,7 +77,7 @@ fun RecordsScreen(vm: MainViewModel, onBack: () -> Unit, openExercise: (Long) ->
                 itemsIndexed(shown, key = { _, it -> "ev-${it.workoutId}-${it.exerciseId}-${it.type}" }) { i, ev ->
                     ListCardItem(i == 0, i == shown.lastIndex && !more) {
                         ExerciseRow(
-                            ev.exerciseName, groupOf[ev.exerciseId] ?: "Outros", "${ev.type.label} · ${fmtDay(ev.date).substringAfter(", ")}",
+                            ev.exerciseName, groupOf[ev.exerciseId] ?: "Outros", "${ev.type.label} · ${fmtDayMonth(ev.date)}",
                             onClick = { openWorkout(ev.workoutId) },
                         ) {
                             Column(horizontalAlignment = Alignment.End) {
@@ -104,7 +105,7 @@ fun RecordsScreen(vm: MainViewModel, onBack: () -> Unit, openExercise: (Long) ->
                     ListCardItem(i == 0, i == o.bests.lastIndex) {
                         ExerciseRow(b.exerciseName, groupOf[b.exerciseId] ?: "Outros", "", onClick = { openExercise(b.exerciseId) }, extra = {
                             BestLine("Maior carga", "${fmtKg(b.bestKg)} kg", b.bestKgDate)
-                            BestLine("1RM estimado", "${fmtKg(Math.round(b.best1rm * 10) / 10.0)} kg", b.best1rmDate)
+                            BestLine(if (telaEstreita) "1RM est." else "1RM estimado", "${fmtKg(Math.round(b.best1rm * 10) / 10.0)} kg", b.best1rmDate)
                             BestLine("Melhor série", b.bestSetText, b.bestSetDate)
                         })
                     }
@@ -121,6 +122,6 @@ private fun BestLine(label: String, value: String, date: Long) {
     Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Hint(label, Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.titleSmall)
-        Hint(fmtDay(date).substringAfter(", "), Modifier.width(78.dp), align = TextAlign.End)
+        Hint(fmtDayMonth(date), Modifier.width(78.dp), align = TextAlign.End)
     }
 }

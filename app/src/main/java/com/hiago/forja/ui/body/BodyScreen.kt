@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiago.forja.MainViewModel
 import com.hiago.forja.data.BodyLog
-import com.hiago.forja.fmtDate
 import com.hiago.forja.fmtDay
 import com.hiago.forja.fmtShort
 import com.hiago.forja.toLocalDate
@@ -210,7 +209,7 @@ private fun BodyLogDialog(initial: BodyLog?, onDismiss: () -> Unit, onSave: (Bod
 
     ForjaSheet(if (initial == null) "Novo registro" else "Editar registro", onDismiss) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SecondaryButton(fmtDate(noon(date)), { pickDate = true }, Modifier.fillMaxWidth(), Icons.Outlined.CalendarMonth)
+            SecondaryButton(fmtDay(noon(date)), { pickDate = true }, Modifier.fillMaxWidth(), Icons.Outlined.CalendarMonth)
             FieldPair { NumField("Peso (kg)", weight, Modifier.weight(1f)) { weight = it }; NumField("Gordura (%)", fat, Modifier.weight(1f)) { fat = it } }
             FieldPair { NumField("Cintura (cm)", waist, Modifier.weight(1f)) { waist = it }; NumField("Peito (cm)", chest, Modifier.weight(1f)) { chest = it } }
             FieldPair { NumField("Braço (cm)", arm, Modifier.weight(1f)) { arm = it }; NumField("Coxa (cm)", thigh, Modifier.weight(1f)) { thigh = it } }

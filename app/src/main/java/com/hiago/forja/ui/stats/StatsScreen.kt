@@ -34,14 +34,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiago.forja.MainViewModel
 import com.hiago.forja.data.ExerciseStat
-import com.hiago.forja.fmtDay
+import com.hiago.forja.fmtDayMonth
 import com.hiago.forja.fmtDuration
 import com.hiago.forja.fmtShort
 import com.hiago.forja.fmtVolume
 import com.hiago.forja.stats.StatsCalc
 import com.hiago.forja.ui.body.bodySummary
-import com.hiago.forja.ui.components.Chevron
 import com.hiago.forja.ui.components.BarChart
+import com.hiago.forja.ui.components.Chevron
 import com.hiago.forja.ui.components.ChipRow
 import com.hiago.forja.ui.components.Delta
 import com.hiago.forja.ui.components.ExerciseRow
@@ -197,7 +197,7 @@ private fun recordsSummary(o: MainViewModel.ProgressOverview?): String {
     val last = o.events.lastOrNull()
     val recent = last?.let { l -> o.events.count { it.workoutId == l.workoutId } } ?: 0
     return listOfNotNull(
-        last?.let { "$recent ${if (recent == 1) "novo" else "novos"} em ${fmtDay(it.date).substringAfter(", ")}" },
+        last?.let { "$recent ${if (recent == 1) "novo" else "novos"} em ${fmtDayMonth(it.date)}" },
         o.stalls.size.takeIf { it > 0 }?.let { "$it ${if (it == 1) "exercício estagnado" else "exercícios estagnados"}" },
     ).joinToString(" · ").ifBlank { "Suas melhores marcas" }
 }

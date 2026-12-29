@@ -40,11 +40,10 @@ fun Long.toLocalDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneId.sys
 
 private val dayFmt = DateTimeFormatter.ofPattern("EEE, d 'de' MMM", PtBr)
 private val dayYearFmt = DateTimeFormatter.ofPattern("EEE, d 'de' MMM 'de' yyyy", PtBr)
-private val dateFmt = DateTimeFormatter.ofPattern("EEE, d 'de' MMM 'de' yyyy", PtBr)
+private val noWeekdayFmt = DateTimeFormatter.ofPattern("d 'de' MMM", PtBr)
+private val oldFmt = DateTimeFormatter.ofPattern("d/MM/yy", PtBr)
 private val shortFmt = DateTimeFormatter.ofPattern("d/MM", PtBr)
 private val timeFmt = DateTimeFormatter.ofPattern("HH:mm", PtBr)
-
-fun fmtDate(ms: Long): String = dateFmt.format(ms.toLocalDate()).replaceFirstChar { it.uppercase() }
 
 /** Data curta para listas: "Qui, 17 de dez"; com o ano só quando não é o atual. */
 fun fmtDay(ms: Long): String {
@@ -52,6 +51,13 @@ fun fmtDay(ms: Long): String {
     val f = if (d.year == LocalDate.now().year) dayFmt else dayYearFmt
     return f.format(d).replace(".", "").replaceFirstChar { it.uppercase() }
 }
+
+/** Sem o dia da semana, para espaços pequenos: "17 de dez", ou "17/12/25" quando não é deste ano. */
+fun fmtDayMonth(ms: Long): String {
+    val d = ms.toLocalDate()
+    return if (d.year == LocalDate.now().year) noWeekdayFmt.format(d).replace(".", "") else oldFmt.format(d)
+}
+
 fun fmtShort(date: LocalDate): String = shortFmt.format(date)
 fun fmtTime(ms: Long): String = timeFmt.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
 

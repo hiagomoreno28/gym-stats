@@ -284,7 +284,7 @@ private fun SuggestionRow(e: PlanExercise, onClick: () -> Unit) {
         Progression.Kind.DOWN -> Icons.Default.ArrowDownward to Vermelho
         Progression.Kind.NEW -> Icons.Outlined.AutoAwesome to Azul
     }
-    ExerciseRow(e.name, e.group, "${e.sets} × ${e.range.ifBlank { "livre" }} · última: ${s.last}", onClick = onClick, extra = {
+    ExerciseRow(e.name, e.group, "${e.sets} × ${e.range.ifBlank { "livre" }} · ${if (s.kind == Progression.Kind.NEW) "sem histórico" else "última: ${s.last}"}", onClick = onClick, extra = {
         Row(Modifier.padding(top = 2.dp)) {
             Icon(icon, null, Modifier.padding(top = 2.dp).size(15.dp), tint = color)
             Text(s.text, Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = color)

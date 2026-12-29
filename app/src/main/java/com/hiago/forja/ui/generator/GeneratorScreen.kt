@@ -153,7 +153,7 @@ private fun DayCard(d: RoutineGenerator.Day, onSwap: (Int) -> Unit) {
             val c = item.choice
             val sub = listOfNotNull(
                 "${item.sets} × ${item.reps}",
-                if (item.warmup > 0) "${item.warmup} aquecimento" else null,
+                if (item.warmup > 0) "${item.warmup} ${if (item.warmup == 1) "aquecimento" else "aquecimentos"}" else null,
                 if (c.existingId == null) "novo para você" else null,
             ).joinToString(" · ")
             ExerciseRow(c.name, c.group, sub) {

@@ -89,6 +89,8 @@ if [ $status -eq 0 ]; then
   foto() { sleep "${2:-2}"; adb exec-out screencap -p > "telas/$1.png"; }
   desce() { adb shell input swipe $((w / 2)) $((h * 78 / 100)) $((w / 2)) $((h * 22 / 100)) 500; }
   volta() { adb shell input keyevent BACK; sleep 2; }
+  # as fotos seguintes saem no tamanho de um celular comum; as de cima ficam na tela pequena do emulador
+  adb shell wm size 1080x2340; adb shell wm density 420; w=1080; h=2340
   if carrega_dados; then
     foto 20-treino 4
     tap "CONTINUAR TREINO" && foto 21-treino-aberto 4
@@ -126,6 +128,7 @@ if [ $status -eq 0 ]; then
     echo "Não deu para carregar os dados de exemplo."
     status=1
   fi
+  adb shell wm size reset; adb shell wm density reset; sleep 3
   faltando=$(for f in 20-treino 21-treino-aberto 24-resumo 27-rotina 30-historico 31-calendario 33-backup 36-exercicio-evolucao 43-trainer 46-programa 50-estatisticas 53-recordes 55-corpo; do [ -s telas/$f.png ] || echo $f; done)
   if [ -n "$faltando" ]; then
     echo "Não consegui chegar nestas telas:" $faltando

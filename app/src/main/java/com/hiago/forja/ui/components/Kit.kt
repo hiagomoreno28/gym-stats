@@ -183,6 +183,8 @@ fun GradientButton(
     compact: Boolean = false,
 ) {
     val color = if (enabled) MaterialTheme.colorScheme.onPrimary else muted
+    // num celular estreito a letra diminui em vez de cortar o texto
+    var scale by remember(text) { mutableFloatStateOf(1f) }
     Row(
         modifier
             .heightIn(min = if (compact) 44.dp else 54.dp)
@@ -198,8 +200,9 @@ fun GradientButton(
             Spacer(Modifier.width(10.dp))
         }
         Text(
-            text.uppercase(), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleLarge.copy(fontSize = if (compact) 18.sp else 20.sp, letterSpacing = 0.8.sp),
+            text.uppercase(), color = color, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = ((if (compact) 18 else 20) * scale).sp, letterSpacing = 0.8.sp),
+            onTextLayout = { if (it.isLineEllipsized(0) && scale > 0.7f) scale *= 0.94f },
         )
     }
 }
@@ -498,7 +501,7 @@ val telaEstreita @Composable get() = LocalConfiguration.current.screenWidthDp < 
 fun Metric(label: String, value: String, modifier: Modifier = Modifier, size: Int = 20, color: Color = MaterialTheme.colorScheme.onSurface) {
     var scale by remember(value.length, size) { mutableFloatStateOf(1f) }
     Column(modifier) {
-        Text(label, style = Rotulo, color = muted, maxLines = 1)
+        Text(label, style = Rotulo, color = muted, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
         Text(
             value, style = NumeroGrande.copy(fontSize = (size * scale).sp, lineHeight = (size + 3).sp), color = color, maxLines = 1, softWrap = false,
             onTextLayout = { if (it.didOverflowWidth && scale > 0.6f) scale *= 0.92f },
