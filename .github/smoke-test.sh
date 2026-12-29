@@ -87,7 +87,16 @@ if [ $status -eq 0 ]; then
   # As abas são o último texto da tela com aquele nome (o Histórico também mostra "Exercícios" nos cards)
   # Agora com o app cheio de dados: uma foto de cada tela
   foto() { sleep "${2:-2}"; adb exec-out screencap -p > "telas/$1.png"; }
-  desce() { adb shell input swipe $((w / 2)) $((h * 78 / 100)) $((w / 2)) $((h * 22 / 100)) 500; }
+# Rola a tela e confere que ela rolou mesmo (o emulador às vezes engasga e perde o gesto)
+  posicoes() { adb shell uiautomator dump /sdcard/tela.xml > /dev/null 2>&1; adb exec-out cat /sdcard/tela.xml | grep -o 'text="[^"]*"\|bounds="[^"]*"' | md5sum; }
+  desce() {
+    local antes i; antes=$(posicoes)
+    for i in 1 2 3; do
+      adb shell input swipe $((w / 2)) $((h * 78 / 100)) $((w / 2)) $((h * 22 / 100)) 900; sleep 2
+      [ "$(posicoes)" != "$antes" ] && { echo "Rolou na tentativa $i."; return 0; }
+    done
+    echo "A tela não rolou."; status=1
+  }
   volta() { adb shell input keyevent BACK; sleep 2; }
   # as fotos seguintes saem no tamanho de um celular comum; as de cima ficam na tela pequena do emulador
   adb shell wm size 1080x2340; adb shell wm density 420; w=1080; h=2340
