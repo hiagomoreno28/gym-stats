@@ -1,189 +1,155 @@
 package com.hiago.forja.ui.workout
 
+import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import android.widget.Toast
-import com.hiago.forja.share.ShareCard
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hiago.forja.MainViewModel
-import com.hiago.forja.fmtDate
+import com.hiago.forja.fmtDay
 import com.hiago.forja.fmtDuration
 import com.hiago.forja.fmtKg
+import com.hiago.forja.fmtTime
 import com.hiago.forja.fmtVolume
+import com.hiago.forja.repo.WorkoutReport
+import com.hiago.forja.share.ShareCard
+import com.hiago.forja.ui.components.BackHeader
+import com.hiago.forja.ui.components.BottomActions
+import com.hiago.forja.ui.components.ChipRow
+import com.hiago.forja.ui.components.Delta
+import com.hiago.forja.ui.components.ExerciseRow
+import com.hiago.forja.ui.components.ForjaSheet
+import com.hiago.forja.ui.components.GradientButton
+import com.hiago.forja.ui.components.Hint
+import com.hiago.forja.ui.components.ListCard
+import com.hiago.forja.ui.components.RowDivider
+import com.hiago.forja.ui.components.SecondaryButton
 import com.hiago.forja.ui.components.SectionTitle
-import com.hiago.forja.ui.demo.ExerciseThumb
-import kotlin.math.abs
+import com.hiago.forja.ui.components.StatTile
+import com.hiago.forja.ui.theme.BordaCard
+import com.hiago.forja.ui.theme.CantoCampo
+import com.hiago.forja.ui.theme.CantoCard
+import com.hiago.forja.ui.theme.Ouro
+import com.hiago.forja.ui.theme.OuroFundo
+import com.hiago.forja.ui.theme.Painel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-private val Gold = Color(0xFFFFC23D)
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkoutSummaryScreen(vm: MainViewModel, workoutId: Long, onClose: () -> Unit, openExercise: (Long) -> Unit) {
-    val report by produceState<com.hiago.forja.repo.WorkoutReport?>(null, workoutId) { value = vm.buildReport(workoutId) }
+    val report by produceState<WorkoutReport?>(null, workoutId) { value = vm.buildReport(workoutId) }
     var sharing by remember { mutableStateOf(false) }
     report?.let { if (sharing) ShareDialog(it) { sharing = false } }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Fechar") } },
-                title = { Text("Resumo do treino") },
-                actions = {
-                    if (report != null) IconButton(onClick = { sharing = true }) { Icon(Icons.Default.Share, "Compartilhar") }
-                },
-            )
+            BackHeader("Resumo do treino", onClose, close = true) {
+                if (report != null) IconButton(onClick = { sharing = true }) { Icon(Icons.Outlined.Share, "Compartilhar") }
+            }
+        },
+        bottomBar = {
+            if (report != null) BottomActions {
+                SecondaryButton("Compartilhar", { sharing = true }, Modifier.weight(1.15f), Icons.Outlined.Share, minHeight = 54.dp)
+                GradientButton("Concluir", onClose, Modifier.weight(1f))
+            }
         },
     ) { pad ->
         val r = report ?: return@Scaffold
-        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp)) {
+        LazyColumn(
+            Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             item {
-                Text(r.workout.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(fmtDate(r.workout.startTime), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.size(16.dp))
-
-                // destaque de recordes
-                Card(
-                    Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (r.recordCount > 0) Gold.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ),
-                ) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.EmojiEvents, null, Modifier.size(40.dp), tint = if (r.recordCount > 0) Gold else MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.size(12.dp))
-                        Column {
-                            Text(
-                                when (r.recordCount) {
-                                    0 -> "Nenhum recorde hoje"
-                                    1 -> "1 recorde novo!"
-                                    else -> "${r.recordCount} recordes novos!"
-                                },
-                                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                if (r.recordCount > 0) "Mandou bem. Os detalhes estão abaixo." else "Consistência também conta. Bom treino!",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.size(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Compare("Duração", fmtDuration(r.durationMs), r.prevDurationMs?.let { (r.durationMs - it).toDouble() }, { fmtDuration(it.toLong()) }, Modifier.weight(1f))
-                    Compare("Volume", fmtVolume(r.volume), r.prevVolume?.let { r.volume - it }, { fmtVolume(it) }, Modifier.weight(1f))
-                    Compare("Séries", r.sets.toString(), r.prevSets?.let { (r.sets - it).toDouble() }, { it.toInt().toString() }, Modifier.weight(1f))
-                }
-                r.previous?.let {
-                    Text(
-                        "Comparado com ${it.title} de ${fmtDate(it.startTime)}",
-                        Modifier.padding(top = 6.dp),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                SectionTitle("Exercícios")
+                Text(r.workout.title, style = MaterialTheme.typography.displaySmall.copy(fontSize = 40.sp, lineHeight = 44.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("${fmtDay(r.workout.startTime)} · ${fmtTime(r.workout.startTime)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            items(r.exercises, key = { it.exerciseId.toString() + it.name }) { e ->
-                Card(
-                    Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable { openExercise(e.exerciseId) },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard,
-                ) {
-                    Column(Modifier.padding(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            ExerciseThumb(e.name, e.group, 44.dp)
-                            Spacer(Modifier.size(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(e.name, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    "${e.sets} séries · melhor: ${e.bestSet}",
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            if (e.records.isNotEmpty()) Icon(Icons.Default.EmojiEvents, "Recorde", tint = Gold)
-                        }
+            item { RecordsBanner(r.recordCount) }
+            item {
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val tile = Modifier.weight(1f).fillMaxHeight()
+                    StatTile("Duração", fmtDuration(r.durationMs), tile, r.prevDurationMs?.let { p -> Delta.of((r.durationMs - p).toDouble(), null) { fmtDuration(it.toLong()) } })
+                    StatTile("Volume", fmtVolume(r.volume), tile, r.prevVolume?.let { p -> Delta.of(r.volume - p, true) { fmtVolume(it) } })
+                    StatTile("Séries", r.sets.toString(), tile, r.prevSets?.let { p -> Delta.of((r.sets - p).toDouble(), true) { it.toInt().toString() } })
+                }
+                r.previous?.let { Hint("Comparado com ${it.title} de ${fmtDay(it.startTime).lowercase()}", Modifier.padding(top = 8.dp)) }
+            }
+            if (r.exercises.isNotEmpty()) item {
+                SectionTitle("Exercícios", first = true)
+                ListCard {
+                    r.exercises.forEachIndexed { i, e ->
+                        if (i > 0) RowDivider()
+                        ExerciseRow(
+                            e.name, e.group, "${e.sets} ${if (e.sets == 1) "série" else "séries"} · melhor ${e.bestSet}",
+                            onClick = { openExercise(e.exerciseId) },
+                        )
                         e.records.forEach { h ->
-                            val v = fmtKg(Math.round(h.value * 10) / 10.0)
-                            val p = fmtKg(Math.round(h.previous * 10) / 10.0)
-                            Row(
-                                Modifier.fillMaxWidth().padding(top = 6.dp)
-                                    .background(Gold.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                            ) {
-                                Text(h.type.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                Text(
-                                    "$v kg  (antes $p)",
-                                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Gold,
-                                )
+                            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.EmojiEvents, null, Modifier.size(18.dp), tint = Ouro)
+                                Text(h.type.label, Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                                Text("${fmtKg(Math.round(h.value * 10) / 10.0)} kg", style = MaterialTheme.typography.titleSmall, color = Ouro)
+                                Hint(" antes ${fmtKg(Math.round(h.previous * 10) / 10.0)}")
                             }
                         }
                     }
                 }
             }
-            item {
-                Spacer(Modifier.size(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { sharing = true }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Share, null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text("Compartilhar")
-                    }
-                    Button(onClick = onClose, modifier = Modifier.weight(1f)) { Text("Concluir") }
-                }
-            }
+        }
+    }
+}
+
+@Composable
+private fun RecordsBanner(count: Int) {
+    val some = count > 0
+    Row(
+        Modifier.fillMaxWidth().background(if (some) OuroFundo else Painel, CantoCard).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.EmojiEvents, null, Modifier.size(32.dp), tint = if (some) Ouro else MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(
+                when (count) { 0 -> "Nenhum recorde hoje"; 1 -> "1 recorde novo"; else -> "$count recordes novos" },
+                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 26.sp), color = if (some) Ouro else MaterialTheme.colorScheme.onSurface,
+            )
+            Text(if (some) "Mandou bem. Os detalhes estão abaixo." else "Consistência também conta. Bom treino!", style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -196,79 +162,44 @@ private fun ShareDialog(r: com.hiago.forja.repo.WorkoutReport, onDismiss: () -> 
         value = withContext(Dispatchers.Default) { ShareCard.render(r, format) }
     }
     val scope = rememberCoroutineScope()
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Card(Modifier.fillMaxWidth(0.92f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-            Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Compartilhar treino", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.size(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ShareCard.Format.entries.forEach { f ->
-                        FilterChip(selected = format == f, onClick = { format = f }, label = { Text(f.label) })
+    ForjaSheet("Compartilhar treino", onDismiss) {
+        ChipRow(ShareCard.Format.entries.map { it.label }, format.ordinal, { format = ShareCard.Format.entries[it] })
+        Box(
+            Modifier.fillMaxWidth().padding(vertical = 16.dp).height(380.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            val b = bmp
+            if (b == null) CircularProgressIndicator()
+            else Image(
+                b.asImageBitmap(), "Prévia da imagem",
+                Modifier.fillMaxHeight().aspectRatio(format.w / format.h.toFloat(), matchHeightConstraintsFirst = true).clip(CantoCampo).border(BordaCard, CantoCampo),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ShareCard.canSave) SecondaryButton(
+                "Salvar",
+                {
+                    bmp?.let { b ->
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { ShareCard.saveToGallery(ctx, b, r) }
+                            Toast.makeText(ctx, if (ok) "Salvo em Imagens/Forja" else "Não consegui salvar", Toast.LENGTH_SHORT).show()
+                        }
                     }
-                }
-                Spacer(Modifier.size(12.dp))
-                Box(
-                    Modifier.fillMaxWidth().heightIn(max = 460.dp).aspectRatio(format.w / format.h.toFloat(), matchHeightConstraintsFirst = true),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val b = bmp
-                    if (b == null) CircularProgressIndicator()
-                    else Image(b.asImageBitmap(), "Prévia", Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
-                }
-                Spacer(Modifier.size(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (ShareCard.canSave) OutlinedButton(
-                        enabled = bmp != null,
-                        onClick = {
-                            val b = bmp ?: return@OutlinedButton
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) { ShareCard.saveToGallery(ctx, b, r) }
-                                Toast.makeText(ctx, if (ok) "Salvo em Imagens/Forja" else "Não consegui salvar", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                    ) {
-                        Icon(Icons.Default.Download, null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(6.dp))
-                        Text("Salvar")
+                },
+                Modifier.weight(1f), Icons.Outlined.Download, enabled = bmp != null, minHeight = 54.dp,
+            )
+            GradientButton(
+                "Compartilhar",
+                {
+                    bmp?.let { b ->
+                        scope.launch {
+                            runCatching { ctx.startActivity(withContext(Dispatchers.IO) { ShareCard.shareIntent(ctx, b, r) }) }
+                                .onFailure { Toast.makeText(ctx, "Não consegui compartilhar", Toast.LENGTH_SHORT).show() }
+                        }
                     }
-                    Button(
-                        enabled = bmp != null,
-                        onClick = {
-                            val b = bmp ?: return@Button
-                            scope.launch {
-                                runCatching { ctx.startActivity(withContext(Dispatchers.IO) { ShareCard.shareIntent(ctx, b, r) }) }
-                                    .onFailure { Toast.makeText(ctx, "Não consegui compartilhar", Toast.LENGTH_SHORT).show() }
-                            }
-                        },
-                    ) {
-                        Icon(Icons.Default.Share, null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(6.dp))
-                        Text("Compartilhar")
-                    }
-                }
-            }
+                },
+                Modifier.weight(1.5f), enabled = bmp != null,
+            )
         }
     }
 }
-
-@Composable
-private fun Compare(label: String, value: String, delta: Double?, fmt: (Double) -> String, modifier: Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = com.hiago.forja.ui.theme.BordaCard) {
-        Column(Modifier.padding(12.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            if (delta != null) {
-                val color = when {
-                    delta > 0 -> Color(0xFF3DDC84)
-                    delta < 0 -> Color(0xFFFF6B6B)
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (delta != 0.0) Icon(if (delta > 0) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward, null, Modifier.size(14.dp), tint = color)
-                    Text(if (delta == 0.0) "igual" else fmt(abs(delta)), style = MaterialTheme.typography.bodySmall, color = color)
-                }
-            }
-        }
-    }
-}
-

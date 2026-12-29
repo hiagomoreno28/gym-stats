@@ -3,7 +3,7 @@ package com.hiago.forja.repo
 import com.hiago.forja.data.ForjaDatabase
 import com.hiago.forja.data.HevyCsvImporter
 import com.hiago.forja.data.SetType
-import com.hiago.forja.fmtKg
+import com.hiago.forja.fmtKgPonto
 import java.io.InputStream
 import java.time.Instant
 import java.time.ZoneId
@@ -31,7 +31,7 @@ class BackupRepository(private val db: ForjaDatabase, private val zone: () -> Zo
             sb.append(listOf(
                 q(w.title), q(d(w.startTime)), q(d(w.endTime ?: w.startTime)), q(w.notes), q(s.exerciseName),
                 s.set.setIndex.toString(), q(if (s.set.setType == SetType.DROP) "dropset" else s.set.setType),
-                fmtKg(s.set.weightKg), s.set.reps.toString(),
+                fmtKgPonto(s.set.weightKg), s.set.reps.toString(),
             ).joinToString(",")).append('\n')
         }
         return Export(sb.toString(), workouts.size)

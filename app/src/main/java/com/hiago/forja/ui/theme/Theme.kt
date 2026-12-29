@@ -27,13 +27,32 @@ val Preto = Color(0xFF0A0A0C)
 val Painel = Color(0xFF151518)
 val PainelAlto = Color(0xFF1C1C21)
 val Linha = Color(0xFF2A2A31)
+/** Fundo de campos, botões secundários e etiquetas. */
+val Campo = Color(0xFF232329)
+/** Fundo das janelas que sobem de baixo. */
+val Janela = Color(0xFF1A1A1E)
+val Vermelho = Color(0xFFFF6B6B)
+val Azul = Color(0xFF6FA8FF)
+/** Laranja escuro: item selecionado, sem competir com o botão principal. */
+val LaranjaApagado = Color(0xFF3A1C06)
+val LaranjaTexto = Color(0xFFFFB27A)
+val OuroFundo = Color(0xFF2B220D)
+val VerdeFundo = Color(0xFF13231A)
+val VerdeCampo = Color(0xFF1D3327)
 
-/** Gradiente da marca: usado em botões principais, destaques e barras. */
+/** Gradiente da marca: só no botão principal, um por tela. */
 val GradienteForja = Brush.linearGradient(listOf(LaranjaClaro, Laranja, LaranjaFundo))
-/** Brilho sutil para cards de destaque. */
-val GradienteCard = Brush.linearGradient(listOf(Color(0xFF2A1608), Painel, Painel))
 /** Borda fina dos cards. */
 val BordaCard = BorderStroke(1.dp, Linha)
+/** Borda do card que pede a próxima ação (treino aberto, próximo treino). */
+val BordaDestaque = BorderStroke(1.5.dp, Laranja)
+
+// ---------- cantos: um valor para cada tipo de coisa ----------
+val CantoCard = RoundedCornerShape(16.dp)
+val CantoBotao = RoundedCornerShape(14.dp)
+val CantoCampo = RoundedCornerShape(12.dp)
+val CantoPequeno = RoundedCornerShape(10.dp)
+val CantoJanela = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 
 private val scheme = darkColorScheme(
     primary = Laranja,
@@ -49,17 +68,17 @@ private val scheme = darkColorScheme(
     onBackground = Color(0xFFF2F0ED),
     surface = Preto,
     onSurface = Color(0xFFF2F0ED),
-    surfaceVariant = Color(0xFF24242A),
-    onSurfaceVariant = Color(0xFF9E9CA3),
+    surfaceVariant = Campo,
+    onSurfaceVariant = Color(0xFFA3A1A8),
     surfaceContainerLowest = Preto,
     surfaceContainerLow = Color(0xFF111114),
     surfaceContainer = Painel,
     surfaceContainerHigh = PainelAlto,
-    surfaceContainerHighest = Color(0xFF25252B),
+    surfaceContainerHighest = Campo,
     surfaceTint = Color.Transparent,
     outline = Color(0xFF4A4A52),
     outlineVariant = Linha,
-    error = Color(0xFFFF5C5C),
+    error = Vermelho,
     scrim = Color(0xCC000000),
 )
 
@@ -78,8 +97,8 @@ val BarlowCondensed = FontFamily(
 
 /** Números grandes (cronômetro, volume, recordes). */
 val NumeroGrande = TextStyle(fontFamily = BarlowCondensed, fontWeight = FontWeight.ExtraBold, fontSize = 34.sp, lineHeight = 36.sp)
-/** Rótulo pequeno em caixa alta acima de números. */
-val Rotulo = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.2.sp)
+/** Rótulo pequeno acima de números. */
+val Rotulo = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp)
 
 private fun cond(size: Int, line: Int, weight: FontWeight = FontWeight.Bold, spacing: Double = 0.0) =
     TextStyle(fontFamily = BarlowCondensed, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = spacing.sp)
@@ -94,12 +113,12 @@ private val typography = Typography(
     headlineLarge = cond(34, 38, FontWeight.ExtraBold),
     headlineMedium = cond(30, 34, FontWeight.ExtraBold),
     headlineSmall = cond(26, 30, FontWeight.Bold),
-    titleLarge = cond(26, 30, FontWeight.Bold, 0.3),
-    titleMedium = body(17, 22, FontWeight.SemiBold),
+    titleLarge = cond(22, 28, FontWeight.Bold),
+    titleMedium = body(16, 21, FontWeight.SemiBold),
     titleSmall = body(15, 20, FontWeight.SemiBold),
     bodyLarge = body(16, 22),
     bodyMedium = body(14, 20),
-    bodySmall = body(12, 16),
+    bodySmall = body(13, 18),
     labelLarge = body(15, 20, FontWeight.SemiBold, 0.2),
     labelMedium = body(12, 16, FontWeight.Medium, 0.3),
     labelSmall = body(11, 14, FontWeight.Medium, 0.4),
@@ -108,9 +127,9 @@ private val typography = Typography(
 private val shapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(24.dp),
 )
 
 @Composable

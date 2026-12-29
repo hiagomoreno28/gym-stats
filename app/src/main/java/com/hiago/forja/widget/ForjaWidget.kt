@@ -73,13 +73,13 @@ class ForjaWidget : AppWidgetProvider() {
             val v = RemoteViews(app.packageName, R.layout.widget_forja)
 
             // cabeçalho
-            v.setTextViewText(R.id.streak, if (st.streak > 0) "🔥 ${st.streak} ${if (st.streak == 1) "semana" else "semanas"}" else "")
+            v.setTextViewText(R.id.streak, if (st.streak > 0) if (st.streak == 1) "1 semana" else "${st.streak} semanas seguidas" else "")
             v.setTextViewText(
                 R.id.week,
                 if (st.done >= target) "Meta batida! ${st.done} de $target treinos" else "${st.done} de $target treinos na semana",
             )
 
-            // bolinhas da semana (segunda a domingo)
+            // dias da semana (segunda a domingo)
             val monday = weekStart(today)
             for (i in 0 until 7) {
                 val d = monday.plusDays(i.toLong())
@@ -89,7 +89,7 @@ class ForjaWidget : AppWidgetProvider() {
                     else -> R.drawable.widget_day_off
                 }
                 v.setInt(dayIds[i], "setBackgroundResource", bg)
-                v.setTextColor(dayIds[i], if (d in st.trainedDays) 0xFF1B1B1F.toInt() else if (d.isAfter(today)) 0xFF6E6E76.toInt() else 0xFFB8B8C0.toInt())
+                v.setTextColor(dayIds[i], if (d in st.trainedDays) 0xFF0A0A0C.toInt() else if (d.isAfter(today)) 0xFF6E6E76.toInt() else 0xFFA3A3AB.toInt())
             }
 
             // linha de baixo e botão
@@ -99,7 +99,7 @@ class ForjaWidget : AppWidgetProvider() {
                 v.setViewVisibility(R.id.chrono, View.VISIBLE)
                 val elapsed = System.currentTimeMillis() - active.startTime
                 v.setChronometer(R.id.chrono, SystemClock.elapsedRealtime() - elapsed, null, true)
-                v.setTextViewText(R.id.action, "▶  Continuar ${active.title}")
+                v.setTextViewText(R.id.action, "Continuar ${active.title}")
                 v.setOnClickPendingIntent(R.id.action, openIntent(app, 41, ACTION_CONTINUE, active.id))
             } else {
                 v.setViewVisibility(R.id.chrono, View.GONE)
@@ -108,10 +108,10 @@ class ForjaWidget : AppWidgetProvider() {
                 v.setTextViewText(R.id.last, if (last == null) "Nenhum treino ainda" else "Último: ${last.title} · ${ago(last.startTime.toLocalDate(), today)}")
                 val next = nextRoutine(app)
                 if (next != null) {
-                    v.setTextViewText(R.id.action, "▶  Começar ${next.name}")
+                    v.setTextViewText(R.id.action, "Começar ${next.name}")
                     v.setOnClickPendingIntent(R.id.action, openIntent(app, 42, ACTION_ROUTINE, next.id))
                 } else {
-                    v.setTextViewText(R.id.action, "▶  Treino livre")
+                    v.setTextViewText(R.id.action, "Treino livre")
                     v.setOnClickPendingIntent(R.id.action, openIntent(app, 43, ACTION_EMPTY))
                 }
             }

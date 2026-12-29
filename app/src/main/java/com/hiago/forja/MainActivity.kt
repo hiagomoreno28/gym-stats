@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import com.hiago.forja.ui.ForjaNav
 import com.hiago.forja.ui.theme.ForjaTheme
@@ -16,7 +17,11 @@ data class WidgetLaunch(val action: String, val id: Long)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // o app é sempre escuro: ícones claros na barra de status e na de navegação, mesmo com o celular no tema claro
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         if (savedInstanceState == null) readWidget(intent)
         setContent { ForjaTheme { ForjaNav() } }
     }

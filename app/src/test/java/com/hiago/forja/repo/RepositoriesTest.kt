@@ -344,6 +344,20 @@ class RepositoriesTest {
         assertEquals(0, item.warmupSets)
     }
 
+    @Test fun arrastarItensDaRotina() = runBlocking {
+        val routines = RoutineRepository(db)
+        val ids = listOf("A", "B", "C").map { dao.insertExercise(Exercise(name = it, muscleGroup = "Outros")) }
+        val rid = routines.create()
+        routines.addItems(rid, ids)
+        val (a, b, c) = dao.routineItemsOnce(rid).map { it.id }
+        routines.reorder(rid, listOf(c, a, b))
+        assertEquals(listOf(c, a, b), dao.routineItemsOnce(rid).map { it.id })
+        assertEquals(listOf(0, 1, 2), dao.routineItemsOnce(rid).map { it.position })
+        // um item que não estava na lista arrastada vai para o fim, sem sumir
+        routines.reorder(rid, listOf(b, a))
+        assertEquals(listOf(b, a, c), dao.routineItemsOnce(rid).map { it.id })
+    }
+
     @Test fun substituirExercicioNaRotina() = runBlocking {
         val (routine, supino) = rotinaComHistorico()
         val routines = RoutineRepository(db)

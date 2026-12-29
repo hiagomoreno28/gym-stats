@@ -56,7 +56,7 @@
             android:background="@drawable/widget_day_off"
             android:gravity="center"
             android:text="S"
-            android:textColor="#FFB8B8C0"
+            android:textColor="#FFA3A3AB"
             android:textSize="11sp"
             android:textStyle="bold" />
         <TextView
@@ -68,7 +68,7 @@
             android:background="@drawable/widget_day_off"
             android:gravity="center"
             android:text="T"
-            android:textColor="#FFB8B8C0"
+            android:textColor="#FFA3A3AB"
             android:textSize="11sp"
             android:textStyle="bold" />
         <TextView
@@ -80,7 +80,7 @@
             android:background="@drawable/widget_day_off"
             android:gravity="center"
             android:text="Q"
-            android:textColor="#FFB8B8C0"
+            android:textColor="#FFA3A3AB"
             android:textSize="11sp"
             android:textStyle="bold" />
         <TextView
@@ -92,7 +92,7 @@
             android:background="@drawable/widget_day_off"
             android:gravity="center"
             android:text="Q"
-            android:textColor="#FFB8B8C0"
+            android:textColor="#FFA3A3AB"
             android:textSize="11sp"
             android:textStyle="bold" />
         <TextView
@@ -104,7 +104,7 @@
             android:background="@drawable/widget_day_off"
             android:gravity="center"
             android:text="S"
-            android:textColor="#FFB8B8C0"
+            android:textColor="#FFA3A3AB"
             android:textSize="11sp"
             android:textStyle="bold" />
         <TextView
@@ -116,7 +116,7 @@
             android:background="@drawable/widget_day_off"
             android:gravity="center"
             android:text="S"
-            android:textColor="#FFB8B8C0"
+            android:textColor="#FFA3A3AB"
             android:textSize="11sp"
             android:textStyle="bold" />
         <TextView
@@ -128,7 +128,7 @@
             android:background="@drawable/widget_day_off"
             android:gravity="center"
             android:text="D"
-            android:textColor="#FFB8B8C0"
+            android:textColor="#FFA3A3AB"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -146,7 +146,7 @@
             android:layout_height="wrap_content"
             android:maxLines="1"
             android:ellipsize="end"
-            android:textColor="#FFB8B8C0"
+            android:textColor="#FFA3A3AB"
             android:textSize="12sp" />
 
         <Chronometer
@@ -170,7 +170,7 @@
         android:maxLines="1"
         android:ellipsize="end"
         android:paddingHorizontal="12dp"
-        android:textColor="#FF1B1B1F"
+        android:textColor="#FF0A0A0C"
         android:textSize="14sp"
         android:textStyle="bold" />
 </LinearLayout>

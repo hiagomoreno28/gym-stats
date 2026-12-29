@@ -1,38 +1,34 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-
 package com.hiago.forja.ui.trainer
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.hiago.forja.ui.components.BackHeader
+import com.hiago.forja.ui.components.Hint
+import com.hiago.forja.ui.components.ListCard
+import com.hiago.forja.ui.components.RowDivider
 import com.hiago.forja.ui.components.SectionTitle
-import com.hiago.forja.ui.theme.BordaCard
 
 private class Topic(val title: String, val body: String)
 
@@ -100,44 +96,33 @@ private val details = listOf(
 
 @Composable
 fun ScienceScreen(onBack: () -> Unit) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
-                title = { Text("Como o Trainer decide") },
-            )
-        },
-    ) { pad ->
-        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp)) {
-            item {
-                Text(
-                    "O Trainer segue princípios bem estabelecidos de treino de força e hipertrofia. " +
-                        "Abaixo está o porquê de cada decisão. Ele não substitui um profissional, principalmente se você tem lesões.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                SectionTitle("Estrutura do programa")
-            }
-            items(structure) { TopicCard(it) }
-            item { SectionTitle("Detalhes do programa") }
-            items(details) { TopicCard(it) }
+    Scaffold(topBar = { BackHeader("Como o Trainer decide", onBack) }) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            Hint("O porquê de cada decisão do Trainer. Ele não substitui um profissional, principalmente se você tem lesões.")
+            SectionTitle("Estrutura do programa")
+            Topics(structure, startOpen = true)
+            SectionTitle("Detalhes do programa")
+            Topics(details, startOpen = false)
         }
     }
 }
 
 @Composable
-private fun TopicCard(t: Topic) {
-    var open by remember { mutableStateOf(false) }
-    Card(
-        onClick = { open = !open },
-        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).animateContentSize(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = BordaCard,
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(t.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (open) Text(t.body, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Topics(topics: List<Topic>, startOpen: Boolean) = ListCard {
+    topics.forEachIndexed { i, t ->
+        if (i > 0) RowDivider()
+        TopicRow(t, startOpen && i == 0)
+    }
+}
+
+@Composable
+private fun TopicRow(t: Topic, startOpen: Boolean) {
+    var open by rememberSaveable { mutableStateOf(startOpen) }
+    Column(Modifier.fillMaxWidth().clickable { open = !open }.animateContentSize().padding(vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(t.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, if (open) "Fechar" else "Abrir", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (open) Text(t.body, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

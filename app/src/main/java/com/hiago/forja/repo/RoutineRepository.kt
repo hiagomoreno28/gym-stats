@@ -53,6 +53,12 @@ class RoutineRepository(private val db: ForjaDatabase) {
         dao.updateRoutineItems(items.mapIndexed { i, it -> it.copy(position = i) })
     }
 
+    /** Grava a ordem escolhida arrastando. Itens fora de [ids] (incluídos no meio do caminho) vão para o fim. */
+    suspend fun reorder(routineId: Long, ids: List<Long>) = db.withTransaction {
+        val items = dao.routineItemsOnce(routineId).sortedBy { it -> ids.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }
+        dao.updateRoutineItems(items.mapIndexed { i, it -> it.copy(position = i) })
+    }
+
     suspend fun updateItem(item: RoutineExercise) =
         dao.updateRoutineItems(listOf(item.copy(targetSets = item.targetSets.coerceIn(1, 20), warmupSets = item.warmupSets.coerceIn(0, 10))))
 }
