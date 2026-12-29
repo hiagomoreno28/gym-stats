@@ -17,12 +17,15 @@ if [ -z "$(adb shell pidof $PKG)" ]; then
   status=1
 fi
 
-# Toca no texto (ou no começo dele) que aparece na tela
-tap() {
+# Toca no texto (ou no começo dele) que aparece na tela; tap_desc procura pela descrição de um ícone
+tap() { tap_attr text "$1"; }
+tap_desc() { tap_attr content-desc "$1"; }
+tap_attr() {
+  local attr="$1"; shift
   adb shell uiautomator dump /sdcard/tela.xml > /dev/null 2>&1
   adb exec-out cat /sdcard/tela.xml | tr '>' '\n' > tela.xml
   local b
-  b=$(grep -m1 "text=\"$1" tela.xml | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
+  b=$(grep -m1 " $attr=\"$1" tela.xml | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
   [ -n "$b" ] || { echo "Não achei \"$1\" na tela."; return 1; }
   set -- $b
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
@@ -40,6 +43,21 @@ if [ $status -eq 0 ]; then
   adb exec-out screencap -p > telas/4-girado.png
   adb shell input keyevent BACK; sleep 3
   adb exec-out screencap -p > telas/5-lista.png
+
+  # Substituir exercício: numa rotina nova e no treino começado do zero
+  adb shell input keyevent BACK; sleep 1
+  adb shell am start -W -n $PKG/.MainActivity; sleep 2
+  tap "Treino" && sleep 2
+  tap "Nova rotina" && sleep 2 && tap "Adicionar exercícios" && sleep 3 && tap "Abdominal" && tap "Adicionar (" && sleep 2
+  adb exec-out screencap -p > telas/6-rotina.png
+  tap "Substituir exercício" && sleep 3 && adb exec-out screencap -p > telas/7-trocar.png
+  # a lista já abre filtrada em Abdômen, então a Prancha aparece sem buscar
+  tap "Prancha" && sleep 2 && adb exec-out screencap -p > telas/8-rotina-trocada.png
+  adb shell input keyevent BACK; sleep 2
+  tap "Começar treino vazio" && sleep 3 && tap "Adicionar exercício" && sleep 3 && tap "Abdominal" && tap "Adicionar (" && sleep 3
+  tap_desc "Opções" && sleep 1 && adb exec-out screencap -p > telas/9-treino-menu.png
+  tap "Substituir exercício" && sleep 3 && tap "Prancha" && sleep 2 && adb exec-out screencap -p > telas/10-treino-trocado.png
+
   if adb logcat -d | grep "DemoEngine"; then
     echo "A demonstração 3D deu erro."
     status=1
