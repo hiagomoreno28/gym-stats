@@ -77,9 +77,9 @@ object Rest {
     val neck = V(0f, 1.484f, 0.0115f)
     val head = V(0f, 1.5807f, 0.0476f)
     val clavicle = V(0.0228f, 1.4096f, 0.0224f)
-    val shoulder = V(0.2167f, 1.381f, 0.0178f)
-    val elbow = V(0.3872f, 1.1916f, 0.0156f)
-    val wrist = V(0.5218f, 1.0628f, 0.2076f)
+    val shoulder = V(0.206f, 1.381f, 0.0178f)
+    val elbow = V(0.3765f, 1.1916f, 0.0156f)
+    val wrist = V(0.5111f, 1.0628f, 0.2076f)
     val hip = V(0.1085f, 0.9304f, -0.0076f)
     val knee = V(0.1461f, 0.5129f, 0.0269f)
     val ankle = V(0.1978f, 0.0715f, 0.0152f)
@@ -228,6 +228,20 @@ class Body(
     /** maior giro do antebraço, em graus (os testes conferem se a pose é humana) */
     val maxTwist: Float,
 ) {
+    /** Enche o peito: o osso das costelas engorda [k] (0,02 = 2%) para a frente e para os lados. */
+    fun breathe(k: Float) {
+        val o = 3 * 12
+        val c = neck - chestUp * 0.17f
+        val side = chestUp.cross(chestFwd)
+        for ((d, g) in listOf(chestFwd to k, side to k * 0.5f)) {
+            // p' = p + d * g * d.(p - c)
+            val a = floatArrayOf(d.x, d.y, d.z)
+            val row = FloatArray(4) { j -> (0..2).fold(0f) { s, i -> s + a[i] * bones[o + i * 4 + j] } }
+            row[3] -= d.dot(c)
+            for (i in 0..2) for (j in 0..3) bones[o + i * 4 + j] += a[i] * g * row[j]
+        }
+    }
+
     fun points() = listOf(pelvis, neck, head, hipL, hipR, kneeL, kneeR, ankleL, ankleR, toeL, toeR, shL, shR, elL, elR, handL, handR)
 }
 
@@ -361,7 +375,9 @@ fun solve(r: Rig): Body {
 
         val flat = footDir.norm()
         val planted = abs(flat.y) < 0.3f && j.end.y < 0.3f
-        val up0 = (if (planted) V.UP else ds * -1f).perp(flat, V.UP)
+        // perna quase reta para a frente: a sola fica chapada na plataforma, sem virar o tornozelo para o lado
+        val shin = (ds * -1f).perp(flat, V.UP).let { V(it.x * smooth01((abs(it.x) - 0.28f) / 0.25f), it.y, it.z) }
+        val up0 = (if (planted) V.UP else shin).perp(flat, V.UP)
         val x0 = up0.cross(flat)
         val foot0 = Rot(x0, up0, flat)
         // repouso do pé: levemente aberto, calcanhar no chão

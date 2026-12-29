@@ -22,20 +22,25 @@ class BodyMesh(input: InputStream) {
     val openHands: ByteBuffer
     /** 4 ossos + 4 pesos por vértice */
     val skin: ByteBuffer
-    /** sombra dos sulcos, short, tênis e 1 byte livre por vértice */
-    val paint: ByteBuffer
+    /** lugar de cada vértice na textura (2 shorts sem sinal) */
+    val uv: ByteBuffer
     val index: ByteBuffer
     /** articulações em repouso gravadas junto com a malha (quadril, coluna, lado esquerdo, lado direito) */
     val joints: List<V>
-    private val muscle: ByteArray
+    val texWidth: Int
+    val texHeight: Int
+    /** inclinação do relevo (2 bytes), sombra dos sulcos e estria da fibra, por ponto da pele */
+    val relief: ByteBuffer
+    /** músculo (0 = nenhum), distância até o contorno dele, claridade da tinta e quanto é laranja */
+    val paint: ByteBuffer
 
     init {
         val b = ByteBuffer.wrap(input.use { it.readBytes() }).order(ByteOrder.LITTLE_ENDIAN)
         val magic = ByteArray(4).also { b.get(it) }
-        require(String(magic) == "BNC1") { "boneco.bin inválido" }
+        require(String(magic) == "BNC2") { "boneco.bin inválido" }
         vertices = b.getInt(); handVertices = b.getInt(); triangles = b.getInt()
         require(b.getInt() == Bone.COUNT) { "ossos" }
-        muscles = b.getInt()
+        muscles = b.getInt(); texWidth = b.getInt(); texHeight = b.getInt()
         joints = List(22) { V(b.getFloat(), b.getFloat(), b.getFloat()) }
         b.position(b.position() + 24 * 4) // eixos das mãos, só para consulta
         fun shorts(n: Int) = ShortArray(n).also { a -> for (i in a.indices) a[i] = b.getShort() }
@@ -53,27 +58,26 @@ class BodyMesh(input: InputStream) {
         skin = direct(vertices * 8)
         for (i in 0 until vertices) { skin.put(ids, i * 4, 4); skin.put(ws, i * 4, 4) }
         skin.position(0)
-        val ao = bytes(vertices); val shorts = bytes(vertices); val shoes = bytes(vertices)
-        paint = direct(vertices * 4)
-        for (i in 0 until vertices) paint.put(ao[i]).put(shorts[i]).put(shoes[i]).put(0)
-        paint.position(0)
-        muscle = bytes(vertices * muscles)
+        fun part(n: Int): ByteBuffer = direct(n).also { o ->
+            o.put(b.duplicate().also { it.limit(b.position() + n) }); o.position(0); b.position(b.position() + n)
+        }
+        uv = part(vertices * 4) // os dois lados são little-endian
         index = direct(triangles * 6)
         repeat(triangles * 3) { index.putShort(b.getShort()) }
         index.position(0)
+        relief = part(texWidth * texHeight * 4)
+        paint = part(texWidth * texHeight * 4)
     }
 
-    /** Intensidade do destaque de cada vértice para os músculos pedidos. */
-    fun highlight(main: Set<Muscle>, help: Set<Muscle>): ByteBuffer {
-        val o = direct(vertices)
-        for (i in 0 until vertices) {
-            var h = 0f
-            for (m in main) h = maxOf(h, (muscle[m.ordinal * vertices + i].toInt() and 255) / 255f)
-            for (m in help) h = maxOf(h, (muscle[m.ordinal * vertices + i].toInt() and 255) / 255f * 0.42f)
-            o.put((h * 255).toInt().toByte())
-        }
-        o.position(0)
-        return o
+    /** Intensidade do destaque de cada músculo (posição 0 = pele sem músculo). */
+    fun highlight(main: Set<Muscle>, help: Set<Muscle>) = FloatArray(HEAT) { i ->
+        val m = Muscle.entries.getOrNull(i - 1)
+        when (m) { null -> 0f; in main -> 1f; in help -> 0.45f; else -> 0f }
+    }
+
+    companion object {
+        /** tamanho de uHeat no shader */
+        const val HEAT = 20
     }
 }
 
@@ -87,16 +91,16 @@ class BodyRenderer(private val mesh: BodyMesh) {
     private val program = link(VERTEX, FRAGMENT)
     private val shadowProgram = link(VERTEX_SHADOW, "#version 300 es\nvoid main(){}")
     private val uniforms = HashMap<String, Int>()
-    private val vbo = IntArray(6)
+    private val vbo = IntArray(4)
     private val vao = IntArray(3)
     private val shadowTex = IntArray(1)
     private val shadowFbo = IntArray(1)
     private val solidCount = IntArray(2)
     private var openHands = false
-    private var highlighted: Pair<Set<Muscle>, Set<Muscle>>? = null
+    private val skinTex = IntArray(2)
 
     init {
-        glGenBuffers(6, vbo, 0)
+        glGenBuffers(4, vbo, 0)
         glGenVertexArrays(3, vao, 0)
         glBindVertexArray(vao[0])
         buffer(GL_ARRAY_BUFFER, vbo[0], mesh.shape, GL_DYNAMIC_DRAW)
@@ -105,11 +109,9 @@ class BodyRenderer(private val mesh: BodyMesh) {
         buffer(GL_ARRAY_BUFFER, vbo[1], mesh.skin, GL_STATIC_DRAW)
         glEnableVertexAttribArray(2); glVertexAttribIPointer(2, 4, GL_UNSIGNED_BYTE, 8, 0)
         glEnableVertexAttribArray(3); glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, true, 8, 4)
-        buffer(GL_ARRAY_BUFFER, vbo[2], mesh.paint, GL_STATIC_DRAW)
-        glEnableVertexAttribArray(4); glVertexAttribPointer(4, 4, GL_UNSIGNED_BYTE, true, 4, 0)
-        buffer(GL_ARRAY_BUFFER, vbo[3], direct(mesh.vertices), GL_DYNAMIC_DRAW)
-        glEnableVertexAttribArray(5); glVertexAttribPointer(5, 1, GL_UNSIGNED_BYTE, true, 1, 0)
-        buffer(GL_ELEMENT_ARRAY_BUFFER, vbo[4], mesh.index, GL_STATIC_DRAW)
+        buffer(GL_ARRAY_BUFFER, vbo[2], mesh.uv, GL_STATIC_DRAW)
+        glEnableVertexAttribArray(4); glVertexAttribPointer(4, 2, GL_UNSIGNED_SHORT, true, 4, 0)
+        buffer(GL_ELEMENT_ARRAY_BUFFER, vbo[3], mesh.index, GL_STATIC_DRAW)
         solid(vao[1], boxShape(), 0)
         solid(vao[2], cylinderShape(), 1)
         glBindVertexArray(0)
@@ -124,6 +126,17 @@ class BodyRenderer(private val mesh: BodyMesh) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL)
         glGenFramebuffers(1, shadowFbo, 0)
+
+        glGenTextures(2, skinTex, 0)
+        for (k in 0..1) {
+            glBindTexture(GL_TEXTURE_2D, skinTex[k])
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, mesh.texWidth, mesh.texHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, if (k == 0) mesh.relief else mesh.paint)
+            glGenerateMipmap(GL_TEXTURE_2D)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        }
     }
 
     private fun buffer(target: Int, id: Int, data: ByteBuffer, usage: Int) {
@@ -149,14 +162,9 @@ class BodyRenderer(private val mesh: BodyMesh) {
 
     /**
      * Desenha um quadro no framebuffer [target] (0 = a superfície atual). [yaw] em graus.
+     * [effort] = quanto os músculos do exercício estão contraídos (0..1): eles saltam e a cor acende.
      */
-    fun draw(demo: Demo, body: Body, pieces: List<Piece>, frame: Frame, yaw: Float, width: Int, height: Int, target: Int = 0, open: Boolean, floor: Boolean = true) {
-        val key = demo.main to demo.help
-        if (highlighted != key) {
-            glBindBuffer(GL_ARRAY_BUFFER, vbo[3])
-            glBufferSubData(GL_ARRAY_BUFFER, 0, mesh.vertices, mesh.highlight(demo.main, demo.help))
-            highlighted = key
-        }
+    fun draw(demo: Demo, body: Body, pieces: List<Piece>, frame: Frame, yaw: Float, width: Int, height: Int, target: Int = 0, open: Boolean, floor: Boolean = true, effort: Float = 1f) {
         if (openHands != open) {
             glBindBuffer(GL_ARRAY_BUFFER, vbo[0])
             val from = (mesh.vertices - mesh.handVertices) * 12
@@ -215,6 +223,12 @@ class BodyRenderer(private val mesh: BodyMesh) {
         glActiveTexture(GL_TEXTURE0)
         glBindTexture(GL_TEXTURE_2D, shadowTex[0])
         glUniform1i(u(program, "uShadow"), 0)
+        for (k in 0..1) { glActiveTexture(GL_TEXTURE1 + k); glBindTexture(GL_TEXTURE_2D, skinTex[k]) }
+        glActiveTexture(GL_TEXTURE0)
+        glUniform1i(u(program, "uRelief"), 1)
+        glUniform1i(u(program, "uPaint"), 2)
+        glUniform1fv(u(program, "uHeat"), BodyMesh.HEAT, mesh.highlight(demo.main, demo.help), 0)
+        glUniform1f(u(program, "uEffort"), effort)
         glUniformMatrix4fv(u(program, "uVP"), 1, false, vp, 0)
         glUniformMatrix4fv(u(program, "uLVP"), 1, false, lvp, 0)
         glUniform3f(u(program, "uEye"), eye.x, eye.y, eye.z)
@@ -381,17 +395,15 @@ void main(){ vec3 p,n; place(p,n); gl_Position=uVP*vec4(p,1.0); }
 """
 
         private const val VERTEX = "#version 300 es\nprecision highp float;\nprecision highp int;\n" + GEOMETRY + """
-layout(location=4) in vec4 aPaint;
-layout(location=5) in float aHot;
+layout(location=4) in vec2 aUv;
 uniform mat4 uLVP;
 out vec3 vPos;
 out vec3 vNor;
-out vec4 vPaint;
-out float vHot;
+out vec2 vUv;
 out vec3 vSh;
 void main(){
   vec3 p,n; place(p,n);
-  vPos=p; vNor=n; vPaint=aPaint; vHot=aHot;
+  vPos=p; vNor=n; vUv=aUv;
   vec4 s=uLVP*vec4(p+n*0.006,1.0);
   vSh=s.xyz*0.5+0.5;
   gl_Position=uVP*vec4(p,1.0);
@@ -404,10 +416,13 @@ precision highp int;
 precision highp sampler2DShadow;
 in vec3 vPos;
 in vec3 vNor;
-in vec4 vPaint;
-in float vHot;
+in vec2 vUv;
 in vec3 vSh;
 uniform sampler2DShadow uShadow;
+uniform sampler2D uRelief;
+uniform sampler2D uPaint;
+uniform float uHeat[20];
+uniform float uEffort;
 uniform int uMode;
 uniform vec3 uEye;
 uniform vec3 uLight;
@@ -427,6 +442,21 @@ float lit(float spread){
   }
   return s/12.0;
 }
+// destaque no ponto da pele: mistura os 4 vizinhos para o contorno do músculo sair liso
+float heat(vec2 uv){
+  vec2 q=uv*vec2(textureSize(uPaint,0))-0.5; ivec2 i=ivec2(floor(q)); vec2 f=fract(q);
+  float a=uHeat[int(texelFetch(uPaint,i,0).r*255.0+0.5)], b=uHeat[int(texelFetch(uPaint,i+ivec2(1,0),0).r*255.0+0.5)];
+  float c=uHeat[int(texelFetch(uPaint,i+ivec2(0,1),0).r*255.0+0.5)], d=uHeat[int(texelFetch(uPaint,i+ivec2(1,1),0).r*255.0+0.5)];
+  return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
+}
+// inclina a normal pelo relevo (Mikkelsen, "bump mapping unparametrized surfaces")
+vec3 bump(vec3 n,vec2 slope){
+  vec2 px=vUv*vec2(textureSize(uRelief,0));
+  vec2 dx=dFdx(px),dy=dFdy(px); vec3 sx=dFdx(vPos),sy=dFdy(vPos);
+  float hx=dot(slope,dx),hy=dot(slope,dy);
+  vec3 r1=cross(sy,n),r2=cross(n,sx); float det=dot(sx,r1);
+  return normalize(abs(det)*n-sign(det)*(hx*r1+hy*r2));
+}
 vec3 lin(vec3 c){ return pow(c,vec3(2.2)); }
 void main(){
   if(uMode==2){
@@ -443,18 +473,25 @@ void main(){
   if(uMode==1&&dot(n,v)<0.0) n=-n;
   vec3 base; float gloss; float ao=1.0; float hot=0.0; float metal=0.0;
   if(uMode==0){
-    float shorts=smoothstep(0.42,0.58,vPaint.g);
-    float shoe=smoothstep(0.42,0.58,vPaint.b);
-    base=lin(vec3(0.70,0.71,0.735));
-    base=mix(base,lin(vec3(0.17,0.18,0.205)),shorts);
-    base=mix(base,lin(vec3(0.20,0.21,0.235)),shoe);
-    if(shoe>0.5&&vPaint.b>0.9&&vNor.y<-0.2) base=lin(vec3(0.75));
-    gloss=mix(0.38,0.15,max(shorts,shoe));
-    ao=vPaint.r;
-    hot=smoothstep(0.12,0.75,vHot)*min(1.0,vHot*1.25+0.12);
-    hot*=1.0-0.25*shorts;
-    vec3 orange=mix(lin(vec3(1.0,0.36,0.06)),lin(vec3(1.0,0.56,0.16)),clamp(n.y*0.5+0.5,0.0,1.0));
-    base=mix(base,orange,hot);
+    vec4 rel=texture(uRelief,vUv); vec4 ink=texture(uPaint,vUv);
+    float edge=(ink.g-0.5)*24.0;              // mm para dentro do músculo
+    hot=heat(vUv)*smoothstep(-1.2,0.8,edge);
+    vec2 slope=(rel.rg*255.0-128.0)/127.0*0.0016;
+    n=bump(n,slope*(1.0+hot*(0.15+0.55*uEffort)));
+    float fiber=rel.a*2.0-1.0;
+    ao=rel.b;
+    float ink0=ink.b;
+    base=lin(vec3(ink0)*vec3(0.985,0.99,1.02));
+    base=mix(base,lin(vec3(1.0,0.42,0.10)),ink.a);
+    float skin=smoothstep(0.45,0.6,ink0);
+    gloss=mix(0.12,0.36,skin);
+    vec3 red=mix(lin(vec3(0.90,0.22,0.04)),lin(vec3(1.0,0.45,0.08)),clamp(edge/9.0,0.0,1.0)*0.75+0.25*uEffort);
+    // quem só ajuda fica num laranja queimado, mais escuro, e não num rosa
+    red=mix(lin(vec3(0.70,0.37,0.25)),red,smoothstep(0.45,0.95,hot));
+    red*=1.0+0.30*fiber;
+    float on=smoothstep(0.05,0.45,hot)*(0.86+0.14*uEffort);
+    base=mix(base,red*mix(0.62,1.0,skin),on);
+    gloss=mix(gloss,0.50,hot);
   }else{
     base=lin(uColor.rgb); gloss=uColor.a; metal=smoothstep(0.7,0.9,gloss);
   }

@@ -3,7 +3,7 @@ package com.hiago.forja.ui.demo
 /** Equipamentos: cada função devolve uma [Prop], que desenha as peças a partir do corpo já posicionado. */
 internal object Gear {
     /** Barra com anilhas atravessando as duas mãos. [plate] = raio da anilha (0 = barra sem peso). */
-    fun barbell(plate: Float = 0.2f, half: Float = 0.78f): Prop = { b -> bar(b.handL, b.handR, plate, half) }
+    fun barbell(plate: Float = 0.2f, half: Float = 0.78f): Prop = { b -> inHand(3) { bar(b.handL, b.handR, plate, half) } }
 
     private fun Scene.bar(l: V, r: V, plate: Float, half: Float) {
         val mid = (l + r) * 0.5f
@@ -32,7 +32,7 @@ internal object Gear {
     /** Barra em trilhos verticais (Smith). */
     fun smith(at: (Body) -> V = { (it.handL + it.handR) * 0.5f }): Prop = { b ->
         val c = at(b)
-        bar(c + V.SIDE * 0.3f, c - V.SIDE * 0.3f, 0.2f, 0.84f)
+        inHand(3) { bar(c + V.SIDE * 0.3f, c - V.SIDE * 0.3f, 0.2f, 0.84f) }
         for (s in listOf(-0.56f, 0.56f)) {
             beam(V(s, 0.02f, c.z + 0.03f), V(s, 2.1f, c.z + 0.03f), 0.02f)
             box(V(s, 0.02f, c.z), V(0.03f, 0.02f, 0.4f), color = FRAME, gloss = 0.5f)
@@ -51,13 +51,13 @@ internal object Gear {
 
     /** Um halter em cada mão, alinhado com a pega. */
     fun dumbbells(size: Float = 1f, left: Boolean = true, right: Boolean = true): Prop = { b ->
-        if (left) dumbbell(b.handL, b.thumbL.norm(), size)
-        if (right) dumbbell(b.handR, b.thumbR.norm(), size)
+        if (left) inHand(1) { dumbbell(b.handL, b.thumbL.norm(), size) }
+        if (right) inHand(2) { dumbbell(b.handR, b.thumbR.norm(), size) }
     }
 
     /** Um halter só, seguro pelas duas mãos, pendurado abaixo delas. */
     fun oneDumbbell(axis: V = V.DOWN, offset: Float = 0.06f): Prop = { b ->
-        dumbbell((b.handL + b.handR) * 0.5f + axis.norm() * offset, axis.norm(), 1.3f)
+        inHand(3) { dumbbell((b.handL + b.handR) * 0.5f + axis.norm() * offset, axis.norm(), 1.3f) }
     }
 
     private fun Scene.bell(grip: V, down: V, ax: V) {
@@ -70,13 +70,20 @@ internal object Gear {
     }
 
     /** Um kettlebell entre as duas mãos, ou um em cada. */
-    fun kettlebell(down: (Body) -> V = { V.DOWN }): Prop = { b -> bell((b.handL + b.handR) * 0.5f, down(b), V.SIDE) }
+    fun kettlebell(down: (Body) -> V = { V.DOWN }): Prop = { b -> inHand(3) { bell((b.handL + b.handR) * 0.5f, down(b), V.SIDE) } }
+    /** Para onde pende o kettlebell: para baixo, ou deitado nas costas do antebraço quando a mão está por cima do punho. */
+    private fun hang(wrist: V, hand: V, s: Float): V {
+        val d = (hand - wrist).norm()
+        val x = ((d.y - 0.1f) / 0.6f).coerceIn(0f, 1f); val k = x * x * (3 - 2 * x)
+        val back = (V.SIDE * (0.8f * s) + V.FWD * 0.6f).perp(d)
+        return (d + V.DOWN * 0.8f) * (1 - k) + (back + V.DOWN * 0.25f) * k
+    }
     fun kettlebells(): Prop = { b ->
-        bell(b.handL, (b.wristL - b.handL) * -1f + V.DOWN * 0.1f, b.thumbL)
-        bell(b.handR, (b.wristR - b.handR) * -1f + V.DOWN * 0.1f, b.thumbR)
+        inHand(1) { bell(b.handL, hang(b.wristL, b.handL, 1f), b.thumbL) }
+        inHand(2) { bell(b.handR, hang(b.wristR, b.handR, -1f), b.thumbR) }
     }
 
-    fun plate(axis: V = V.FWD): Prop = { b -> val c = (b.handL + b.handR) * 0.5f; disc(c, axis, 0.17f, 0.018f); disc(c, axis, 0.055f, 0.022f, ACCENT, 0.4f) }
+    fun plate(axis: V = V.FWD): Prop = { b -> val c = (b.handL + b.handR) * 0.5f; inHand(3) { disc(c, axis, 0.17f, 0.018f); disc(c, axis, 0.055f, 0.022f, ACCENT, 0.4f) } }
 
     /** Pegadores soltos nas mãos (máquina, polia). */
     fun grips(left: Boolean = true, right: Boolean = true): Prop = { b ->
@@ -93,16 +100,26 @@ internal object Gear {
             val m = mid?.let { V(it.x * s, it.y, it.z) }
             if (m != null) { beam(out, m, 0.017f); beam(m, p, 0.017f) } else beam(out, p, 0.017f)
             disc(p, V.SIDE, 0.045f, 0.03f, STEEL, 0.9f)
+            // o eixo fica preso numa coluna em pé no chão, do lado de fora
+            val o = V(p.x + 0.045f * s, 0f, p.z)
+            beam(V(o.x, 0.03f, o.z), V(o.x, p.y + 0.05f, o.z), 0.022f)
+            beam(V(o.x, 0.022f, o.z - 0.22f), V(o.x, 0.022f, o.z + 0.22f), 0.022f)
         }
     }
 
-    private fun Scene.column(x: Float, z: Float, top: Float) {
+    /** Torre com a bateria de placas: as de cima do pino sobem [lift] metros junto com o cabo. */
+    private fun Scene.column(x: Float, z: Float, top: Float, lift: Float) {
         beam(V(x - 0.13f, 0.02f, z), V(x - 0.13f, top, z), 0.022f)
         beam(V(x + 0.13f, 0.02f, z), V(x + 0.13f, top, z), 0.022f)
         beam(V(x - 0.13f, top, z), V(x + 0.13f, top, z), 0.022f)
         box(V(x, 0.02f, z), V(0.19f, 0.02f, 0.16f), color = FRAME, gloss = 0.5f)
         // bateria de placas
-        for (i in 0 until 9) box(V(x, 0.09f + i * 0.055f, z), V(0.095f, 0.024f, 0.045f), round = 0.006f, color = if (i == 5) ACCENT else IRON, gloss = 0.4f)
+        for (i in 0 until 9) {
+            val y = 0.09f + i * 0.055f + if (i >= 5) lift else 0f
+            box(V(x, y, z), V(0.095f, 0.024f, 0.045f), round = 0.006f, color = if (i == 5) ACCENT else IRON, gloss = 0.4f)
+        }
+        for (s in listOf(-0.062f, 0.062f)) rod(V(x + s, 0.05f, z), V(x + s, top, z), 0.007f)
+        rod(V(x, 0.55f + lift, z), V(x, top, z), 0.0045f, 0xAEB4BE, 0.6f)
     }
 
     /**
@@ -112,9 +129,11 @@ internal object Gear {
     fun cable(anchor: V, both: Boolean = false, column: Boolean = true, away: Float = 1f, from: (Body) -> List<V> = { if (both) listOf(it.handL, it.handR) else listOf((it.handL + it.handR) * 0.5f) }): Prop = { b ->
         for (p in from(b)) rod(p, anchor, 0.0045f, 0xAEB4BE, 0.6f)
         disc(anchor, V.SIDE, 0.05f, 0.014f, STEEL, 0.9f)
+        val travel = pulled(b) { m -> from(m).maxOf { (it - anchor).len() } }
+        cableTravel = maxOf(cableTravel, travel)
         if (column) {
             val z = anchor.z + away * 0.16f
-            column(anchor.x, z, maxOf(anchor.y + 0.12f, 1.9f))
+            column(anchor.x, z, maxOf(anchor.y + 0.12f, 1.9f), minOf(travel, 1.1f))
             beam(V(anchor.x, anchor.y + 0.02f, anchor.z), V(anchor.x, anchor.y + 0.02f, z), 0.02f)
         }
     }
@@ -124,15 +143,27 @@ internal object Gear {
         for (s in listOf(1f, -1f)) {
             val a = V(x * s, y, z)
             val h = if ((s > 0) != cross) b.handL else b.handR
-            if (if ((s > 0) != cross) left else right) rod(h, a, 0.0045f, 0xAEB4BE, 0.6f)
+            val used = if ((s > 0) != cross) left else right
+            if (used) rod(h, a, 0.0045f, 0xAEB4BE, 0.6f)
             disc(a, V.FWD, 0.05f, 0.014f, STEEL, 0.9f)
-            beam(V((x + 0.06f) * s, 0.02f, z), V((x + 0.06f) * s, 2.0f, z), 0.028f)
+            // torre: duas colunas com a bateria de placas no meio, que sobe quando a mão puxa
+            val lift = if (used) pulled(b) { m -> ((if ((s > 0) != cross) m.handL else m.handR) - a).len() } else 0f
+            cableTravel = maxOf(cableTravel, lift)
+            val tx = (x + 0.06f) * s
+            for (d in listOf(-0.125f, 0.125f)) beam(V(tx, 0.02f, z + d), V(tx, 2.0f, z + d), 0.022f)
+            beam(V(tx, 2.0f, z - 0.125f), V(tx, 2.0f, z + 0.125f), 0.022f)
+            beam(V(tx, y, z - 0.125f), V(tx, y, z + 0.125f), 0.012f)
+            for (i in 0 until 9) {
+                val py = 0.09f + i * 0.055f + if (i >= 5) minOf(lift, 1.1f) else 0f
+                box(V(tx, py, z), V(0.045f, 0.024f, 0.09f), round = 0.006f, color = if (i == 5) ACCENT else IRON, gloss = 0.4f)
+            }
+            rod(V(tx, 0.55f + minOf(lift, 1.1f), z), V(tx, 2.0f, z), 0.0045f, 0xAEB4BE, 0.6f)
             box(V((x + 0.06f) * s, 0.02f, z), V(0.12f, 0.02f, 0.2f), color = FRAME, gloss = 0.5f)
         }
     }
 
     /** Barra curta presa num cabo. */
-    fun shortBar(half: Float = 0.25f): Prop = { b -> bar(b.handL, b.handR, 0f, half) }
+    fun shortBar(half: Float = 0.25f): Prop = { b -> inHand(3) { bar(b.handL, b.handR, 0f, half) } }
 
     /** Corda: duas pontas saindo do cabo e passando pelas mãos. */
     fun rope(anchor: V): Prop = { b ->
@@ -256,6 +287,13 @@ internal object Gear {
     fun raw(draw: Scene.() -> Unit): Prop = { draw() }
 
     /** Apoio de coxas/ombros: rolo atravessado num ponto do corpo. */
+    /** Rolo no vão de trás dos joelhos, encostado na coxa e na panturrilha. */
+    fun kneePit(r: Float): Prop = pads(r) { b ->
+        val k = (b.kneeL + b.kneeR) * 0.5f
+        val up = (b.pelvis - k).norm(); val down = ((b.ankleL + b.ankleR) * 0.5f - k).norm()
+        k + (up + down).norm() * ((r + 0.07f) / ((up - down).len() * 0.5f).coerceAtLeast(0.45f))
+    }
+
     fun pads(r: Float = 0.05f, half: Float = 0.24f, at: (Body) -> V): Prop = { b ->
         val c = at(b)
         rod(c - V.SIDE * half, c + V.SIDE * half, r, PAD, 0.12f)

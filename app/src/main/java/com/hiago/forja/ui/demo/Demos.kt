@@ -127,7 +127,7 @@ internal object Demos {
                     beam(V(0f, 0.03f, (p + u * 0.75f).z), V(0f, 0.03f, 0.5f))
                     beam(V(0f, 0.03f, 0.5f), V(0f, 0.45f, 0.5f))
                 },
-                Gear.roller(-1f), Gear.pads(0.055f) { (it.kneeL + it.kneeR) * 0.5f + V(0f, -0.115f, -0.03f) },
+                Gear.roller(-1f), Gear.kneePit(0.055f),
             ) + held(eq), 3200, yaw = 55f,
         )
     }
@@ -160,7 +160,12 @@ internal object Demos {
         )
         return Demo(
             "supino-em-pe-$eq", listOf(k(v(0.33f, s.y - 0.08f, s.z + 0.15f)), k(v(0.16f, s.y - 0.05f, s.z + ARM - 0.04f))),
-            CHEST, PRESS_HELP, listOf(Gear.crossover(0.6f, s.y, -0.7f), Gear.grips()), yaw = 45f,
+            CHEST, PRESS_HELP, listOf(if (eq == Eq.BAND) Gear.band { b ->
+                // elástico passando pelas costas
+                val l = b.neck - b.chestUp * 0.17f - b.chestFwd * 0.125f + V.SIDE * 0.15f; val r = l - V.SIDE * 0.30f
+                val al = V(0.225f, l.y, l.z + 0.10f); val ar = al.mirror()
+                listOf(b.handL to al, al to l, l to r, r to ar, ar to b.handR)
+            } else Gear.crossover(0.6f, s.y, -0.7f), Gear.grips()), yaw = 45f,
         )
     }
 
@@ -174,7 +179,8 @@ internal object Demos {
         return Demo(
             "crucifixo-$incline-$eq", listOf(k(2f, 0.575f), k(42f, 0.555f), k(84f, 0.54f)),
             CHEST, setOf(DELT_FRONT, BICEPS),
-            listOf(if (incline > 1f) Gear.seat(p, pitch) else Gear.bench(p.y - 0.125f, p.z - 0.88f, p.z + 0.17f), if (eq == Eq.BAND) Gear.grips() else Gear.dumbbells()),
+            listOf(if (incline > 1f) Gear.seat(p, pitch) else Gear.bench(p.y - 0.125f, p.z - 0.88f, p.z + 0.17f), if (eq == Eq.BAND) Gear.grips() else Gear.dumbbells()) +
+                (if (eq == Eq.BAND) listOf(Gear.band { listOf(it.handL to V(0.16f, p.y - 0.13f, s.z), it.handR to V(-0.16f, p.y - 0.13f, s.z)) }) else emptyList()),
             3400, yaw = 40f,
         )
     }
@@ -279,7 +285,7 @@ internal object Demos {
         return Demo(
             "flexao-$kind", listOf(top, down), if (tri) setOf(TRICEPS, Muscle.CHEST) else CHEST, if (tri) setOf(DELT_FRONT) else PRESS_HELP + ABS,
             when (kind) {
-                PushUp.INCLINE -> listOf(Gear.benchAcross(0.42f, hz + 0.02f))
+                PushUp.INCLINE -> listOf(Gear.benchAcross(0.42f, hz + 0.10f))
                 PushUp.DECLINE -> listOf(Gear.benchAcross(0.42f, -0.93f))
                 PushUp.RINGS -> listOf(Gear.straps(v(0f, 1.6f, hz), 0.31f))
                 else -> listOf(Gear.mat(-1.0f, 0.75f, 0.42f))
@@ -314,9 +320,9 @@ internal object Demos {
         val z = -0.20f
         val f = v(0.12f, ANKLE_Y, if (floor) 0.52f else 0.72f)
         val fd = if (floor) V.FWD else v(0f, 0.75f, 0.65f)
-        fun key(sy: Float) = pelvisFor(v(0f, sy, z + 0.07f), 0f).let { p -> sym(p, 0f, v(0.25f, top, z), f, v(0.25f, 0f, -1f), KNEE_UP, footDir = fd, thumb = v(-1f, 0f, 0.1f), palm = V.DOWN) }
+        fun key(sy: Float) = pelvisFor(v(0f, sy, z + (if (floor) 0.07f else 0.15f)), 0f).let { p -> sym(p, 0f, v(0.25f, top, z), f, v(0.25f, 0f, -1f), KNEE_UP, footDir = fd, thumb = v(-1f, 0f, 0.1f), palm = V.DOWN) }
         val hi = key(top + 0.56f); val lo = key(top + (if (floor) 0.46f else 0.30f))
-        return Demo("triceps-banco-$floor", listOf(hi, lo), setOf(TRICEPS), CHEST + DELT_FRONT, if (floor) listOf(Gear.mat(-0.6f, 0.8f)) else listOf(Gear.benchAcross(0.42f, z - 0.03f)), 2600, yaw = 60f)
+        return Demo("triceps-banco-$floor", listOf(hi, lo), setOf(TRICEPS), CHEST + DELT_FRONT, if (floor) listOf(Gear.mat(-0.6f, 0.8f)) else listOf(Gear.benchAcross(0.42f, z - 0.10f)), 2600, yaw = 60f)
     }
 
     // ================= Costas =================
@@ -355,11 +361,11 @@ internal object Demos {
         }
         val anchor = v(if (single) 0.18f else 0f, 2.25f, s.z + 0.16f)
         val props = when {
-            machine -> listOf(Gear.lever(v(0.5f, 1.95f, -0.45f)))
+            machine -> listOf(Gear.lever(v(0.5f, 1.95f, 0.62f)))
             band -> listOf(Gear.band { b -> listOf(b.handL to anchor, b.handR to anchor) }, Gear.grips())
-            single -> listOf(Gear.cable(anchor, from = { listOf(it.handL) }), Gear.grips(right = false))
-            narrow -> listOf(Gear.cable(anchor), Gear.grips(), Gear.shortBar(0.1f))
-            else -> listOf(Gear.cable(anchor), Gear.shortBar(0.56f))
+            single -> listOf(Gear.cable(anchor, away = 4.8f, from = { listOf(it.handL) }), Gear.grips(right = false))
+            narrow -> listOf(Gear.cable(anchor, away = 4.8f), Gear.grips(), Gear.shortBar(0.1f))
+            else -> listOf(Gear.cable(anchor, away = 4.8f), Gear.shortBar(0.56f))
         }
         return Demo(
             "puxada-$narrow-$supinated-$single-$machine-$band", listOf(k(v(x, s.y + rise, s.z + 0.12f)), k(end)), setOf(LATS), PULL_HELP + TRAPS,
@@ -452,12 +458,12 @@ internal object Demos {
 
     fun tBarRow(): Demo {
         val pitch = 50f; val p = v(0f, 0.84f, -0.2f); val s = sh(p, pitch); val pivot = v(0f, 0.05f, -1.15f)
-        val low = v(0.09f, s.y - ARM + 0.02f, s.z); val top = p + torsoUp(pitch) * 0.24f + torsoFwd(pitch) * 0.17f
+        val low = v(0.09f, s.y - ARM + 0.02f, s.z); val top = p + torsoUp(pitch) * 0.24f + torsoFwd(pitch) * 0.19f
         val f = v(0.24f, ANKLE_Y, -0.06f)
         fun k(h: V) = sym(p, pitch, h, f, v(0.4f, 0.6f, -1f), v(0.35f, 0f, 1f), thumb = NEUTRAL)
         return Demo("cavalinho", listOf(k(low), k(v(0.09f, top.y, top.z))), setOf(LATS, TRAPS), PULL_HELP + LOWER_BACK, listOf(Gear.grips(), { b ->
-            val m = (b.handL + b.handR) * 0.5f + V(0f, -0.03f, 0f); val d = (m - pivot).norm(); val end = m + d * 0.3f
-            rod(pivot, end, 0.015f); disc(m + d * 0.17f, d, 0.2f, 0.022f); disc(m + d * 0.17f, d, 0.07f, 0.026f, ACCENT, 0.4f); disc(m + d * 0.225f, d, 0.2f, 0.022f)
+            val m = (b.handL + b.handR) * 0.5f + V(0f, -0.03f, 0f); val d = (m - pivot).norm(); val end = m + d * 0.38f
+            rod(pivot, end, 0.015f); disc(m + d * 0.25f, d, 0.165f, 0.022f); disc(m + d * 0.25f, d, 0.06f, 0.026f, ACCENT, 0.4f); disc(m + d * 0.305f, d, 0.165f, 0.022f)
             box(V(0f, 0.03f, -1.15f), V(0.1f, 0.03f, 0.1f), color = FRAME, gloss = 0.5f)
         }), yaw = 120f)
     }
@@ -486,7 +492,7 @@ internal object Demos {
             var lo = -90f; var hi = -10f
             repeat(24) { val m = (lo + hi) / 2; if (sh(V(0f, heel.y, heel.z) + torsoUp(m) * leg, m).y < sy) lo = m else hi = m }
             val p = V(0f, heel.y, heel.z) + torsoUp(lo) * leg
-            return sym(p, lo, v(if (straps) 0.2f else 0.33f, y, -0.42f), heel, v(0.7f, -1f, 0.2f), V.UP, footDir = v(0f, 0.9f, 0.4f), thumb = if (straps) V.BACK else PRON)
+            return sym(p, lo, v(if (straps) 0.2f else 0.33f, y, -0.42f), heel, v(0.7f, -1f, 0.2f), V.UP, footDir = v(0f, 0.9f, 0.4f), thumb = if (straps) V.BACK else PRON, nod = -22f)
         }
         return Demo("remada-invertida-$straps", listOf(key(y - ARM + 0.03f), key(y - 0.20f)), setOf(LATS, TRAPS), PULL_HELP + ABS, listOf(if (straps) Gear.straps(v(0f, 2.2f, -0.35f), 0.03f) else Gear.pullBar(y, -0.42f)), yaw = 62f)
     }
@@ -580,7 +586,11 @@ internal object Demos {
             3 -> {
                 val p = v(0f, 0.93f, 0f)
                 fun k(a: Float) = sym(p, 90f, v(0.2f, 0.74f, 0.5f), p + v(0.08f, 0f, 0f) + v(0f, -cos(rad(a)), -sin(rad(a))) * 0.85f, v(1f, -0.5f, 0f), v(0f, -0.3f, 1f), footDir = v(0f, -0.75f, 0.6f), nod = -10f)
-                Demo("hiper-reversa", listOf(k(-8f), k(92f)), setOf(GLUTES, LOWER_BACK), setOf(HAMSTRINGS), listOf(Gear.bench(0.80f, -0.02f, 0.72f)), yaw = 115f)
+                Demo("hiper-reversa", listOf(k(-8f), k(92f)), setOf(GLUTES, LOWER_BACK), setOf(HAMSTRINGS), listOf(Gear.raw {
+                    box(V(0f, 0.765f, 0.35f), V(0.16f, 0.035f, 0.37f), round = 0.022f)
+                    beam(V(0f, 0.74f, 0.42f), V(0f, 0.03f, 0.42f), 0.035f)
+                    beam(V(-0.28f, 0.022f, 0.30f), V(0.28f, 0.022f, 0.30f), 0.022f); beam(V(-0.28f, 0.022f, 0.75f), V(0.28f, 0.022f, 0.75f), 0.022f); beam(V(0f, 0.022f, 0.30f), V(0f, 0.022f, 0.75f), 0.022f)
+                }), yaw = 115f)
             }
             else -> {
                 val p = v(0f, 0.92f, 0f); val leg = v(0f, -0.72f, -0.69f).norm()
@@ -649,11 +659,11 @@ internal object Demos {
             Eq.CABLE -> if (single) listOf(Gear.crossover(0.85f, 0.12f, 0.22f, cross = true, right = false), Gear.grips(right = false)) else listOf(Gear.crossover(0.85f, 0.12f, 0.22f, cross = true), Gear.grips())
             Eq.BAND -> standing(eq, V.ZERO)
             Eq.MACHINE -> listOf(Gear.grips(), { b -> for ((a, c, x) in listOf(Triple(b.shL, b.elL, 1f), Triple(b.shR, b.elR, -1f))) {
-                val o = V(0.07f * x, 0f, 0f)
+                val o = (c - a).norm().cross(V.FWD) * (-0.105f * x)
                 val pv = V(a.x + 0.02f * x, a.y, a.z - 0.2f)
                 rod(c + o - V(0f, 0f, 0.1f), c + o + V(0f, 0f, 0.1f), 0.045f, PAD, 0.1f)
-                beam(pv, V(c.x + o.x, c.y, a.z - 0.2f), 0.018f)
-                beam(V(c.x + o.x, c.y, a.z - 0.2f), c + o, 0.016f)
+                beam(pv, V(c.x + o.x, c.y + o.y, a.z - 0.2f), 0.018f)
+                beam(V(c.x + o.x, c.y + o.y, a.z - 0.2f), c + o, 0.016f)
             } })
             else -> held(eq)
         }
@@ -724,7 +734,7 @@ internal object Demos {
     fun shrug(eq0: Eq): Demo {
         val eq = eq0.orElse(Eq.DUMBBELL); val s = sh(STAND, 0f); val bar = eq == Eq.BARBELL || eq == Eq.SMITH || eq == Eq.CABLE
         fun k(u: Float) = sym(STAND, 0f, v(if (bar) 0.27f else 0.29f, s.y - ARM + 0.012f + u * 0.075f, if (bar) 0.12f else 0.04f), FEET, v(0.6f, 0f, -1f), shrug = u * 0.085f - 0.012f, thumb = if (bar) PRON else NEUTRAL)
-        val g = if (eq == Eq.MACHINE) listOf(Gear.lever(v(0.42f, 0.7f, -0.7f))) else standing(eq, v(0f, 0.12f, 0.5f), 0.78f, 0.2f)
+        val g = if (eq == Eq.MACHINE) listOf(Gear.lever(v(0.42f, 0.7f, 0.7f))) else standing(eq, v(0f, 0.12f, 0.5f), 0.78f, 0.2f)
         return Demo("encolhimento-$eq", listOf(k(0f), k(1f)), setOf(TRAPS), setOf(FOREARM), g, 2300, yaw = 145f)
     }
 
@@ -857,7 +867,7 @@ internal object Demos {
         return Demo("scott-$eq", keys, setOf(BICEPS), setOf(FOREARM), listOf<Prop>(Gear.seat(p), { _ ->
             val c = V(0f, s.y, s.z) + n * 0.10f
             pad(c + u * 0.10f, c + u * 0.40f, n * -1f, 0.52f, 0.06f)
-            beam(c + u * 0.25f + n * 0.05f, V(0f, 0.04f, 0.42f))
+            beam(c + u * 0.36f + n * 0.05f, V(0f, 0.04f, 0.46f))
             beam(V(0f, 0.03f, -0.1f), V(0f, 0.03f, 0.55f))
         }) + g, yaw = 48f)
     }
@@ -905,7 +915,7 @@ internal object Demos {
         val g = when { band ->
             listOf(Gear.band { listOf(it.handL to anchor, it.handR to anchor) }, Gear.grips())
             rope -> listOf(Gear.cable(anchor), Gear.rope(anchor))
-            single -> listOf(Gear.cable(anchor, from = { listOf(it.handL) }), Gear.grips(right = false))
+            single -> listOf(Gear.cable(anchor, away = 4.8f, from = { listOf(it.handL) }), Gear.grips(right = false))
             else -> listOf(Gear.cable(anchor), Gear.shortBar(0.26f))
         }
         return Demo("pulley-$rope-$single-$band", keys, setOf(TRICEPS), setOf(FOREARM), g, 2700, yaw = 78f)
@@ -1015,7 +1025,7 @@ internal object Demos {
             }
             Load.GOBLET -> if (landmine) listOf<Prop>({ b ->
                 val h = (b.handL + b.handR) * 0.5f; val foot = V(0f, 0.05f, 1.75f); val d = (h - foot).norm()
-                rod(foot, h + d * 0.12f, 0.016f)
+                inHand(3) { rod(foot, h + d * 0.05f, 0.016f) }
                 for (i in 0..1) disc(h - d * (0.16f + i * 0.05f), d, 0.17f, 0.022f)
                 box(V(0f, 0.03f, 1.78f), V(0.14f, 0.03f, 0.14f), color = FRAME, gloss = 0.5f)
             }) else if (eq == Eq.KETTLEBELL) listOf(Gear.kettlebell { it.chestUp * -1f }) else listOf<Prop>({ b -> Gear.oneDumbbell(b.chestUp * -1f, 0.09f)(this, b) })
@@ -1079,7 +1089,7 @@ internal object Demos {
             val pushed = if (calf) p + dir * (0.80f + 0.10f + ((b.toeL - p).dot(dir) - (0.80f + 0.05f)).coerceIn(-0.05f, 0.12f)) + fdir * 0.11f else c
             box(pushed, V(0.32f, 0.26f, 0.014f), Rot(fdir.cross(dir), fdir, dir), 0.008f, FRAME, 0.55f)
             for (s in listOf(-1f, 1f)) { rod(pushed + dir * 0.09f + V.SIDE * (0.2f * s), pushed + dir * 0.09f + V.SIDE * (0.56f * s), 0.02f); disc(pushed + dir * 0.09f + V.SIDE * (0.41f * s), V.SIDE, 0.19f, 0.022f); disc(pushed + dir * 0.09f + V.SIDE * (0.46f * s), V.SIDE, 0.19f, 0.022f)
-                val r0 = p + dir * 0.30f - fdir * 0.22f + V.SIDE * (0.27f * s); val r1 = p + dir * 1.18f - fdir * 0.22f + V.SIDE * (0.27f * s)
+                val r0 = p + dir * 0.50f - fdir * 0.22f + V.SIDE * (0.27f * s); val r1 = p + dir * 1.18f - fdir * 0.22f + V.SIDE * (0.27f * s)
                 beam(r0, r1, 0.022f); beam(r1, V(r1.x, 0.03f, r1.z), 0.022f); beam(V(r1.x, 0.03f, r1.z), V(r1.x, 0.03f, -0.35f), 0.022f) }
         }), 3200, yaw = 58f)
     }
@@ -1145,7 +1155,7 @@ internal object Demos {
             Lunge.STEP_UP -> {
                 extra = listOf(Gear.step(0.42f, 0.42f, 0.18f, 0.32f))
                 val f = v(0.11f, 0.42f + ANKLE_Y - 0.012f, 0.40f)
-                listOf(rig(v(0f, 0.93f, 0.02f), 14f, f, v(-0.11f, ANKLE_Y, -0.02f), fw, fw.mirror(), 0f), rig(v(0f, 1.12f, 0.24f), 18f, f, v(-0.11f, 0.34f, 0.12f), fw, fw.mirror(), 20f), rig(v(0f, up + 0.408f, 0.39f), 1f, f, v(-0.11f, 0.42f + ANKLE_Y - 0.012f, 0.40f), fw, fw.mirror(), 0f))
+                listOf(rig(v(0f, 0.93f, 0.02f), 14f, f, v(-0.11f, ANKLE_Y, -0.02f), fw, fw.mirror(), 0f), rig(v(0f, 1.13f, 0.24f), 18f, f, v(-0.11f, 0.57f, 0.02f), fw, fw.mirror(), 18f), rig(v(0f, up + 0.408f, 0.39f), 1f, f, v(-0.11f, 0.42f + ANKLE_Y - 0.012f, 0.40f), fw, fw.mirror(), 0f))
             }
             Lunge.JUMP -> {
                 val f = v(0.11f, ANKLE_Y, 0.34f)
@@ -1189,19 +1199,19 @@ internal object Demos {
     fun seatedLegCurl(): Demo {
         val e = v(0.5f, -0.1f, -1f); val k = v(0.1f, 1f, 0.2f); val K = v(0.12f, 0.70f, 0.42f)
         fun r(d: Float) = sym(MSEAT, -14f, MHANDS, K + v(0f, -cos(rad(d)), sin(rad(d))) * SHIN, e, k, footDir = v(0f, sin(rad(d + 8f)), cos(rad(d + 8f))), thumb = MTHUMB)
-        return Demo("flexora-sentado", listOf(r(80f), r(28f), r(-24f)), setOf(HAMSTRINGS), setOf(CALVES), listOf(Gear.seat(MSEAT, -14f, 0.42f), sideHandles(), Gear.roller(1f, v(0f, 0.70f, 0.42f)), Gear.pads(0.055f) { v(0f, 0.83f, 0.33f) }), yaw = 62f)
+        return Demo("flexora-sentado", listOf(r(80f), r(28f), r(-24f)), setOf(HAMSTRINGS), setOf(CALVES), listOf(Gear.seat(MSEAT, -14f, 0.42f), sideHandles(), Gear.roller(1f, v(0f, 0.70f, 0.42f)), Gear.pads(0.055f) { v(0f, 0.875f, 0.32f) }), yaw = 62f)
     }
 
     fun lyingLegCurl(): Demo {
         val p = v(0f, 0.66f, 0f); val K = v(0.11f, 0.645f, -0.42f)
-        fun r(d: Float) = sym(p, 90f, v(0.22f, 0.44f, 0.62f), K + v(0f, sin(rad(d)), -cos(rad(d))) * SHIN, v(0.7f, -0.6f, -0.3f), V.DOWN, footDir = v(0f, -cos(rad(d)) * 0.9f - 0.0f, -sin(rad(d)) - 0.35f), nod = -8f, thumb = v(-0.3f, 0f, 1f))
-        return Demo("mesa-flexora", listOf(r(0f), r(55f), r(108f)), setOf(HAMSTRINGS), setOf(CALVES), listOf(Gear.bench(0.545f, -0.42f, 0.82f), Gear.grips(), Gear.roller(1f, v(0f, 0.645f, -0.42f))), yaw = 118f)
+        fun r(d: Float) = sym(p, 86f, v(0.22f, 0.46f, 0.62f), K + v(0f, sin(rad(d)), -cos(rad(d))) * SHIN, v(0.7f, -0.6f, -0.3f), V.DOWN, footDir = v(0f, -cos(rad(d)) * 0.9f - 0.0f, -sin(rad(d)) - 0.35f), nod = -8f, thumb = v(-0.3f, 0f, 1f))
+        return Demo("mesa-flexora", listOf(r(0f), r(55f), r(108f)), setOf(HAMSTRINGS), setOf(CALVES), listOf(Gear.bench(0.525f, -0.40f, 0.82f), Gear.grips(), Gear.roller(1f, v(0f, 0.645f, -0.42f))), yaw = 118f)
     }
 
     fun standingLegCurl(): Demo {
         val p = v(0f, STAND_Y - 0.004f, 0f); val K = v(-0.11f, STAND_Y - THIGH, 0.03f)
         fun r(d: Float) = sym(p, 14f, v(0.2f, 1.12f, 0.45f), v(0.11f, ANKLE_Y, 0f), v(0.6f, -0.8f, -0.3f), nod = 0f).copy(footR = K + v(0f, -cos(rad(d)), -sin(rad(d))) * SHIN, kneeR = v(0f, 0f, 1f), footDirR = v(0f, -sin(rad(d)), cos(rad(d))))
-        return Demo("flexora-em-pe", listOf(r(8f), r(55f), r(105f)), setOf(HAMSTRINGS), setOf(CALVES), listOf(Gear.grips(), Gear.raw { beam(V(0f, 0.03f, 0.5f), V(0f, 1.15f, 0.5f), 0.03f); beam(V(-0.25f, 1.12f, 0.46f), V(0.25f, 1.12f, 0.46f), 0.016f); pad(V(0f, 0.60f, 0.16f), V(0f, 0.95f, 0.14f), V.BACK, 0.34f); beam(V(0f, 0.75f, 0.2f), V(0f, 0.75f, 0.5f)); box(V(0f, 0.02f, 0.3f), V(0.25f, 0.02f, 0.35f), color = FRAME, gloss = 0.5f) }, { b ->
+        return Demo("flexora-em-pe", listOf(r(8f), r(55f), r(105f)), setOf(HAMSTRINGS), setOf(CALVES), listOf(Gear.grips(), Gear.raw { beam(V(0f, 0.03f, 0.5f), V(0f, 1.15f, 0.5f), 0.03f); beam(V(-0.25f, 1.12f, 0.46f), V(0.25f, 1.12f, 0.46f), 0.016f); pad(V(0f, 0.60f, 0.16f), V(0f, 0.95f, 0.14f), V.BACK, 0.34f); beam(V(0f, 0.75f, 0.2f), V(0f, 0.75f, 0.5f)); box(V(0f, 0.02f, 0.47f), V(0.25f, 0.02f, 0.18f), color = FRAME, gloss = 0.5f) }, { b ->
             val d = (b.ankleR - b.kneeR).norm(); val n = d.cross(V.SIDE).norm(); val c = b.ankleR - d * 0.07f + n * 0.098f; rod(c - V.SIDE * 0.1f, c + V.SIDE * 0.1f, 0.048f, PAD, 0.12f); beam(c - V.SIDE * 0.13f, V(-0.24f, b.kneeR.y, b.kneeR.z), 0.016f) }), yaw = 235f)
     }
 
@@ -1261,15 +1271,17 @@ internal object Demos {
 
     fun hipThrust(eq: Eq, floor: Boolean, single: Boolean = false): Demo {
         val s0 = if (floor) v(0f, 0.115f, -0.42f) else v(0f, 0.545f, -0.45f)
+        val off = when (eq) { Eq.DUMBBELL -> 0.205f; Eq.MACHINE -> 0.19f; Eq.SMITH -> 0.158f; else -> 0.178f }
+        val at: (Body) -> V = { b -> resting(b, b.pelvis + b.fwd * (off - 0.03f), when (eq) { Eq.DUMBBELL -> 0.075f; Eq.MACHINE -> 0.055f; Eq.SMITH -> 0.013f; else -> 0.04f }, if (eq == Eq.DUMBBELL) 0.24f else 0.2f) }
         fun r(a: Float): Rig {
-            val p = pelvisFor(s0, a); val bar = p + torsoFwd(a) * 0.135f
+            val p = pelvisFor(s0, a); val bar = p + torsoFwd(a) * off
             val free = eq == Eq.NONE
             val h = if (free) (if (floor) v(0.33f, 0f, -0.02f) else v(0.47f, 0.42f, -0.42f)) else V(0.30f, bar.y, bar.z)
             val b = sym(p, a, h, v(0.17f, ANKLE_Y, if (floor) 0.38f else 0.46f), v(1f, -0.3f, -0.4f), v(0.2f, 1f, 0.35f), thumb = if (!free) PRON else if (floor) v(-0.2f, 0f, -1f) else V.FWD, palm = if (free) V.DOWN else V.ZERO, nod = if (floor) 0f else 14f)
-            return if (single) b.copy(footR = (p + v(-0.1f, 0f, 0f) + (torsoUp(a) * -1f + v(0f, 0.12f, 0f)).norm() * 0.84f).let { V(it.x, maxOf(it.y, 0.13f), it.z) }, kneeR = v(0f, 1f, 0f), footDirR = v(0f, 1f, 0.1f)) else b
+            val q = (if (single) b.copy(footR = (p + v(-0.1f, 0f, 0f) + (torsoUp(a) * -1f + v(0f, 0.12f, 0f)).norm() * 0.84f).let { V(it.x, maxOf(it.y, 0.13f), it.z) }, kneeR = v(0f, 1f, 0f), footDirR = v(0f, 1f, 0.1f)) else b)
+            return if (free) q else at(solve(q)).let { c -> q.copy(handL = V(0.30f, c.y, c.z), handR = V(-0.30f, c.y, c.z)) }
         }
         val keys = if (floor) listOf(r(-90f), r(-122f)) else listOf(r(-58f), r(-94f))
-        val at: (Body) -> V = { b -> b.pelvis + b.fwd * 0.135f }
         val g = when (eq) {
             Eq.NONE -> emptyList()
             Eq.DUMBBELL -> listOf<Prop>({ b ->
@@ -1278,8 +1290,9 @@ internal object Demos {
                 for (x in listOf(-0.2f, 0.2f)) disc(c + V.SIDE * x, V.SIDE, 0.075f, 0.04f)
             })
             Eq.SMITH -> listOf(Gear.smith(at))
-            Eq.MACHINE -> listOf(Gear.pads(0.055f, 0.26f, at), { b -> for (x in listOf(-0.3f, 0.3f)) {
+            Eq.MACHINE -> listOf(Gear.pads(0.055f, 0.26f, at), { b -> for (x in listOf(-0.42f, 0.42f)) {
                 val c = at(b) + V.SIDE * x
+                rod(at(b), c, 0.014f)
                 beam(c, V(x, 0.62f, -0.75f), 0.018f)
             } })
             else -> listOf(Gear.barAt(0.2f, padded = true, at = at))
@@ -1296,10 +1309,10 @@ internal object Demos {
                 val o = V(sx * s * 0.105f, 0f, 0f)
                 val c0 = lerp(k, b.pelvis, 0.16f) + o + V(0f, 0.01f, 0f)
                 box(c0, V(0.03f, 0.075f, 0.10f), Rot.axis(V.UP, k.x * 0.9f), 0.02f)
-                beam(c0 + V(sx * s * 0.03f, -0.05f, 0f), V(a.x * 0.9f, 0.10f, a.z), 0.016f)
+                beam(c0 + V(sx * s * 0.03f, -0.05f, 0f), V(a.x + sx * s * 0.115f, 0.075f, a.z), 0.016f); beam(V(a.x + sx * s * 0.115f, 0.075f, a.z), V(a.x, 0.06f, a.z), 0.014f)
                 box(V(a.x, 0.075f, a.z + 0.05f), V(0.07f, 0.01f, 0.14f), Rot.axis(V.UP, a.x * 0.8f), 0.006f, FRAME, 0.5f)
             }
-        }), 2800, yaw = 18f)
+        }), 2800, yaw = if (open) 104f else 18f)
     }
 
     /** Pé preso no cabo ou solto: abdução, adução e coice em pé. */
@@ -1321,7 +1334,7 @@ internal object Demos {
             ABDUCTORS
             1 -> ADDUCTORS
             else -> GLUTES
-        }), if (kind == 0) setOf(GLUTES) else if (kind == 2) setOf(HAMSTRINGS) else emptySet(), listOf(Gear.grips(), rail) + (if (cable) listOf(cuff, Gear.cable(anchor, from = { listOf(it.ankleL + V(0f, 0.05f, 0f)) })) else emptyList()), 2800, yaw = if (kind == 2) 100f else 20f)
+        }), if (kind == 0) setOf(GLUTES) else if (kind == 2) setOf(HAMSTRINGS) else emptySet(), listOf(Gear.grips(), rail) + (if (cable) listOf(cuff, Gear.cable(anchor, from = { listOf(it.ankleL + V(0f, 0.05f, 0f)) })) else emptyList()), 2800, yaw = when (kind) { 0 -> 158f; 1 -> 20f; else -> 100f })
     }
 
     /** Quatro apoios: coice, abdução ou perdigueiro. */
@@ -1349,7 +1362,7 @@ internal object Demos {
             v(0.5f, 1f, 0f), v(1f, 0f, 0f), if (clam) lerp(v(1f, 0.05f, 0f), v(0.55f, 1f, 0f), l) else v(1f, 0f, 0f), v(1f, 0f, 0f), out, out,
             roll = 90f, bend = -9f, palmL = V.DOWN, thumbL = V.FWD, palmR = V.UP, thumbR = v(-1f, 0f, 0f),
         )
-        return Demo("deitado-lado-$clam", listOf(r(0f), r(1f)), setOf(ABDUCTORS), setOf(GLUTES), listOf(Gear.mat(-0.95f, 1.1f)), 2800, yaw = 62f)
+        return Demo("deitado-lado-$clam", listOf(r(0f), r(1f)), setOf(ABDUCTORS), setOf(GLUTES), listOf(Gear.mat(-0.95f, 1.1f)), 2800, yaw = 238f)
     }
 
     fun lateralWalk(): Demo {
@@ -1399,7 +1412,7 @@ internal object Demos {
             val h = when {
                 touch == 1 -> s + (v(0.08f, 0.93f, 0.1f) - s).norm() * 0.56f + v(0.05f, 0f, 0f)
                 touch == 2 -> v(0.27f, 0.10f, s.z + 0.52f)
-                weighted -> s - u * 0.06f + fw * 0.17f + v(0.10f, 0f, 0f)
+                weighted -> s - u * 0.02f + fw * 0.225f + v(0.10f, 0f, 0f)
                 else -> h0
             }
             val e = when { touch != 0 -> v(1f, 0f, 0f); weighted -> v(1f, -0.3f, 0.6f); else -> e0 }
@@ -1427,7 +1440,7 @@ internal object Demos {
             beam(p + n * 1.4f + u * 0.62f, V(0f, 0.03f, (p + u * 0.62f).z))
             beam(p + n * 1.4f, V(0f, 0.03f, 0f))
             beam(V(0f, 0.03f, -0.8f), V(0f, 0.03f, 0.45f))
-        }, Gear.roller(-1f), Gear.pads(0.055f) { (it.kneeL + it.kneeR) * 0.5f + V(0f, -0.115f, -0.03f) }), 2800, yaw = 60f)
+        }, Gear.roller(-1f), Gear.kneePit(0.055f)), 2800, yaw = 60f)
     }
 
     fun machineCrunch(rotation: Boolean = false): Demo {
@@ -1453,7 +1466,7 @@ internal object Demos {
             val f = torsoFwd(a + c)
             return sym(SEAT, a, s + u * 0.10f + f * 0.17f + v(0.2f, 0f, 0f), SEAT_FEET, v(0.6f, -1f, 0.4f), curl = c, nod = 8f * l, thumb = PRON)
         }
-        return Demo("abdominal-maquina", listOf(r(0f), r(1f)), setOf(ABS), setOf(OBLIQUES), listOf(Gear.seat(SEAT, -6f, backLen = 0.45f), Gear.lever(v(0.42f, 0.95f, -0.1f))), 2800, yaw = 52f)
+        return Demo("abdominal-maquina", listOf(r(0f), r(1f)), setOf(ABS), setOf(OBLIQUES), listOf(Gear.seat(SEAT, -6f, backLen = 0.45f), Gear.lever(v(0.50f, 1.0f, -0.12f), mid = v(0.50f, 1.38f, 0.12f))), 2800, yaw = 52f)
     }
 
     fun cableCrunch(): Demo {
@@ -1465,7 +1478,7 @@ internal object Demos {
             val s = sh(p, pit, c)
             val u = torsoUp(pit + c)
             val fw = torsoFwd(pit + c)
-            return sym(p, pit, s + u * 0.22f + fw * 0.17f + v(0.09f, 0f, 0f), f, v(0.6f, -1f, 0.5f), v(0f, -0.4f, 1f), footDir = v(0f, -0.35f, -1f), curl = c, nod = 14f * l, thumb = u * -1f)
+            return sym(p, pit, s + u * 0.21f + fw * 0.19f + v(0.09f, 0f, 0f), f, v(0.6f, -1f, 0.5f), v(0f, -0.4f, 1f), footDir = v(0f, -0.35f, -1f), curl = c, nod = 14f * l, thumb = u * -1f)
         }
         return Demo("abdominal-polia", listOf(r(0f), r(1f)), setOf(ABS), setOf(OBLIQUES), listOf(Gear.cable(a), Gear.rope(a), Gear.mat(-0.6f, 0.4f)), 2800, yaw = 60f)
     }
@@ -1662,7 +1675,7 @@ internal object Demos {
             fun foot(p: Float, s: Float): Triple<V, Float, Boolean> {
                 if (elliptical) return Triple(v(0.11f * s, 0.27f + 0.09f * sin(p), 0.24f * cos(p)), 0f, true)
                 val st = if (run) 0.36f else 0.30f; val z = st * cos(p); val lift = maxOf(0f, -sin(p))
-                if (stairs) return Triple(v(0.11f * s, 0.12f + 0.17f * (1f + cos(p)), 0.08f + 0.20f * sin(p) * 0.5f + 0.06f * cos(p)), 0f, true)
+                if (stairs) return Triple(v(0.11f * s, 0.16f + 0.17f * (1f + cos(p)), 0.08f + 0.20f * sin(p) * 0.5f + 0.06f * cos(p)), 0f, true)
                 val h = when { high -> 0.52f; run -> 0.30f; else -> 0.10f }
                 val toe = if (sin(p) >= 0f) (if (cos(p) < -0.4f) 34f * (-cos(p) - 0.4f) / 0.6f else 0f) else 30f * lift
                 val planted = if (sin(p) >= 0f) tiptoe(0.10f * s, z + 0.12f, toe) else v(0.10f * s, ANKLE_Y + 0.04f + h * lift * lift, z * (if (run) 0.9f else 1f) + (if (high) 0.18f * lift else 0f))
@@ -1670,7 +1683,7 @@ internal object Demos {
             }
             val (fl, tl, _) = foot(ph, 1f)
             val (fr, tr, _) = foot(ph + Math.PI.toFloat(), -1f)
-            val p = v(0f, (if (elliptical) 1.10f else if (stairs) 1.02f else STAND_Y - (if (run) 0.035f else 0.03f)) + base + 0.014f * cos(2 * ph + 0.6f) * (if (run) -1.6f else -1f), 0f)
+            val p = v(0f, (if (elliptical) 1.10f else if (stairs) 1.06f else STAND_Y - (if (run) 0.035f else 0.03f)) + base + 0.014f * cos(2 * ph + 0.6f) * (if (run) -1.6f else -1f), 0f)
             val s = sh(p, pitch)
             val sw = 0.30f * cos(ph) * (if (run) 1f else 0.7f)
             val e = v(0.35f, -0.3f, -1f)
@@ -1716,14 +1729,14 @@ internal object Demos {
                 beam(V(x, 0.03f, 0.5f), V(x, 1.18f, 0.5f))
                 beam(V(x, 1.18f, 0.5f), V(x, 1.16f, 0.1f), 0.018f)
             }
-            box(V(0f, 0.05f, 0.3f), V(0.33f, 0.05f, 0.45f), color = FRAME, gloss = 0.5f)
+            box(V(0f, 0.018f, 0.3f), V(0.33f, 0.018f, 0.45f), color = FRAME, gloss = 0.5f)
             box(V(0f, 1.35f, 0.55f), V(0.2f, 0.13f, 0.03f), Rot.pitch(-20f), 0.02f, IRON, 0.5f)
         }
         if (elliptical) g += { b ->
             for ((a, h, x) in listOf(Triple(b.ankleL, b.handL, 1f), Triple(b.ankleR, b.handR, -1f))) {
                 box(V(a.x, a.y - 0.11f, a.z + 0.06f), V(0.08f, 0.018f, 0.18f), color = FRAME, gloss = 0.5f)
-                beam(V(a.x, a.y - 0.13f, a.z - 0.1f), V(a.x, 0.36f, 0.62f), 0.018f)
-                rod(V(0.25f * x, 0.36f, 0.62f), h + V(0f, 0.10f, 0f), 0.018f, RUBBER, 0.2f)
+                beam(V(a.x, a.y - 0.14f, a.z + 0.05f), V(a.x, 0.20f, 0.62f), 0.018f)
+                rod(V(0.25f * x, 0.20f, 0.62f), h + V(0f, 0.10f, 0f), 0.018f, RUBBER, 0.2f)
             }
             disc(V(0f, 0.30f, -0.45f), V.SIDE, 0.25f, 0.05f)
             disc(V(0f, 0.30f, -0.45f), V.SIDE, 0.10f, 0.055f, ACCENT, 0.4f)
@@ -1865,8 +1878,8 @@ internal object Demos {
         val k = squat(Eq.NONE, Load.GOBLET).keys; val s = sh(STAND, 0f)
         val up = sym(STAND, -4f, v(0.11f, s.y + 0.52f, s.z + 0.06f), v(0.2f, ANKLE_Y, 0.02f), v(1f, 0f, 0.5f), thumb = v(-0.3f, 0f, -1f))
         val low = sym(v(0f, 0.66f, -0.26f), 52f, v(0.11f, 0.36f, 0.30f), v(0.2f, ANKLE_Y, 0.02f), v(1f, 0f, -0.5f), thumb = V.FWD)
-        val keys = if (wall) k.reversed().map { it.copy(handL = it.handL + v(0.06f, 0f, 0.03f), handR = it.handR + v(-0.06f, 0f, 0.03f)) } + up else listOf(up, low)
-        return Demo("bola-$wall", keys, if (wall) setOf(QUADS, DELT_FRONT) else setOf(ABS, LATS), setOf(GLUTES, TRICEPS), listOf({ b -> ball((b.handL + b.handR) * 0.5f, 0.115f, IRON, 0.15f) }), 2400, yaw = 50f)
+        val keys = if (wall) k.reversed().map { it.copy(handL = it.handL + v(0.06f, 0f, 0.03f), handR = it.handR + v(-0.06f, 0f, 0.03f)) } + sym(STAND, 0f, s + v(0.11f, 0.24f, 0.42f), v(0.2f, ANKLE_Y, 0.02f), v(1f, -0.4f, 0.3f), thumb = V.UP) + up else listOf(up, sym(v(0f, 0.84f, -0.10f), 22f, sh(v(0f, 0.84f, -0.10f), 22f) + v(0.11f, 0.10f, 0.50f), v(0.2f, ANKLE_Y, 0.02f), v(1f, 0f, 0.1f), thumb = V.UP), low)
+        return Demo("bola-$wall", keys, if (wall) setOf(QUADS, DELT_FRONT) else setOf(ABS, LATS), setOf(GLUTES, TRICEPS), listOf({ b -> inHand(3) { ball((b.handL + b.handR) * 0.5f, 0.115f, IRON, 0.15f) } }), 2400, yaw = 50f)
     }
 
     fun battleRopes(): Demo {

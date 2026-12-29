@@ -69,7 +69,8 @@ músculos trabalhados em laranja. Não há vídeos nem imagens: o corpo é uma m
 - `Demos.kt` tem os movimentos: diz onde ficam mãos, pés e quadril em cada momento, e quais músculos acendem.
 - `Props.kt` tem os equipamentos (barra, halteres, polia, bancos, máquinas).
 - `Skeleton.kt` calcula as juntas a partir das mãos e dos pés; `BodyRenderer.kt` desenha; `DemoEngine.kt` cuida da thread e do contexto OpenGL.
-- `tools/boneco/gerar.py` gera a malha (Python com numpy, scipy e bpy). Só é preciso rodar para mudar o corpo.
+- `Scene.kt` monta a cena e desvia barra, halteres e anilhas para passarem rente ao corpo em vez de atravessá-lo.
+- `tools/boneco/gerar.py` gera a malha e as duas texturas da pele (Python com numpy, scipy e bpy). Só é preciso rodar para mudar o corpo. Os músculos estão em `tools/boneco/musculos.py`, desenhados fibra por fibra.
 
 O corpo parte da malha base e dos ajustes de forma do [MakeHuman / MPFB2](https://github.com/makehumancommunity/mpfb2), que são CC0 (domínio público).
 
