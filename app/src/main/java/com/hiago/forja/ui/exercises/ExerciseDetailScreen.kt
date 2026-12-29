@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +16,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MergeType
 import androidx.compose.material.icons.automirrored.outlined.TrendingFlat
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
@@ -50,10 +48,8 @@ import com.hiago.forja.ui.components.ChipRow
 import com.hiago.forja.ui.components.ConfirmDialog
 import com.hiago.forja.ui.components.ExerciseFormDialog
 import com.hiago.forja.ui.components.ExercisePickerDialog
-import com.hiago.forja.ui.components.ExerciseRow
 import com.hiago.forja.ui.components.ForjaCard
 import com.hiago.forja.ui.components.ForjaSheet
-import com.hiago.forja.ui.components.GroupChips
 import com.hiago.forja.ui.components.Hint
 import com.hiago.forja.ui.components.LineChart
 import com.hiago.forja.ui.components.ListCardItem
@@ -61,52 +57,10 @@ import com.hiago.forja.ui.components.NoticeCard
 import com.hiago.forja.ui.components.OptionRow
 import com.hiago.forja.ui.components.PeriodPicker
 import com.hiago.forja.ui.components.RowDivider
-import com.hiago.forja.ui.components.SearchField
 import com.hiago.forja.ui.components.SectionTitle
 import com.hiago.forja.ui.components.StatTile
-import com.hiago.forja.ui.components.TabHeader
 import com.hiago.forja.ui.components.TextRow
 import com.hiago.forja.ui.demo.ExerciseDemo
-import com.hiago.forja.ui.theme.Laranja
-
-@Composable
-fun ExercisesScreen(vm: MainViewModel, openExercise: (Long) -> Unit) {
-    val exercises by vm.exercises.collectAsStateWithLifecycle()
-    var query by remember { mutableStateOf("") }
-    var group by remember { mutableStateOf<String?>(null) }
-    var creating by remember { mutableStateOf(false) }
-    val filtered = exercises.filter {
-        (group == null || it.muscleGroup == group) && it.name.contains(query.trim(), ignoreCase = true)
-    }
-
-    Scaffold(
-        topBar = {
-            TabHeader("Exercícios", "Toque para ver o movimento e sua evolução") {
-                IconButton(onClick = { creating = true }) { Icon(Icons.Default.Add, "Novo exercício", tint = Laranja) }
-            }
-        },
-    ) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
-            SearchField(query, { query = it })
-            Spacer(Modifier.size(10.dp))
-            GroupChips(group, { group = it })
-            Spacer(Modifier.size(10.dp))
-            LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
-                itemsIndexed(filtered, key = { _, e -> e.id }) { i, e ->
-                    ListCardItem(i == 0, i == filtered.lastIndex) {
-                        ExerciseRow(e.name, e.muscleGroup, e.muscleGroup, onClick = { openExercise(e.id) }) { Chevron() }
-                    }
-                }
-                if (filtered.isEmpty()) item { Hint("Nenhum exercício encontrado. Toque em + para criar.", Modifier.padding(top = 16.dp)) }
-            }
-        }
-    }
-    if (creating) ExerciseFormDialog(
-        title = "Novo exercício", initialName = query.trim(), initialGroup = group ?: "Outros",
-        onDismiss = { creating = false },
-        onSave = { name, g -> creating = false; vm.createExercise(name, g) },
-    )
-}
 
 @Composable
 fun ExerciseDetailScreen(vm: MainViewModel, exerciseId: Long, onBack: () -> Unit, openWorkout: (Long) -> Unit) {

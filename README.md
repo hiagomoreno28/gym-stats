@@ -22,7 +22,7 @@ No Forja: Histórico → ícone de backup → Importar do Hevy → Escolher arqu
 - **Rotinas:** lista de exercícios com número de séries. Qualquer treino do histórico pode virar rotina.
 - **Histórico:** todos os treinos, editáveis (corrigir carga, apagar série, adicionar exercício, renomear, excluir).
 - **Substituir exercício:** no menu ⋮ do exercício (treino ativo ou do histórico) e em cada item da rotina. Mantém posição, séries e metas; se parte das séries já foi feita, pergunta se elas ficam no exercício antigo.
-- **Exercícios:** lista com busca e grupos musculares. Criar, renomear, excluir ou juntar dois exercícios (útil depois de importar do Hevy). Os exercícios do Hevy entram já com o nome em português (tabela em `data/ExerciseNames.kt`).
+- **Exercícios:** não têm aba própria. A tela de cada um (movimento 3D, recordes, gráfico, histórico) abre pelo menu ⋮ do exercício no treino e na rotina, pelo Trainer, pelas Estatísticas e pelos Recordes. Nela dá para renomear, excluir ou juntar dois exercícios (útil depois de importar do Hevy). Criar é na hora de adicionar a um treino ou rotina. Os exercícios do Hevy entram já com o nome em português (tabela em `data/ExerciseNames.kt`).
 - **Calendário:** no Histórico ou tocando na meta da semana. É onde se ajustam a meta e o lembrete.
 - **Estatísticas:** volume por semana, treinos por semana, sequência de semanas, séries por grupo muscular, recordes e 1RM estimado por exercício, com gráfico de evolução.
 - **Backup completo:** um arquivo JSON com tudo (treinos, exercícios com notas e descanso, rotinas, medições, metas, lembrete, plano do Trainer, descanso padrão). Restaurar troca o conteúdo do app pelo do arquivo.
@@ -46,7 +46,7 @@ Estrutura:
 - `repo/` – a lógica de cada assunto: treinos, exercícios, rotinas, plano do Trainer, backup
 - `stats/` – contas das estatísticas (o pesado é agregado direto no banco)
 - `MainViewModel.kt` – liga as telas aos repositórios
-- `ui/` – telas (treino, histórico, exercícios, estatísticas, rotinas, Trainer)
+- `ui/` – telas (treino, histórico, exercício, estatísticas, rotinas, Trainer)
 - `ui/components/Kit.kt` – peças do padrão visual (veja abaixo)
 - `ui/demo/` – demonstração 3D dos exercícios (veja abaixo)
 
@@ -55,7 +55,7 @@ Estrutura:
 Toda tela é montada com as peças de `ui/components/Kit.kt` e as cores de `ui/theme/Theme.kt`:
 
 - um só botão em degradê por tela (`GradientButton`); as outras ações são botão cinza, link laranja ou ícone;
-- `TabHeader` nas cinco abas, `BackHeader` nas telas internas e `SectionTitle` nas seções;
+- `TabHeader` nas abas, `BackHeader` nas telas internas e `SectionTitle` nas seções;
 - exercício em lista é sempre `ExerciseRow`, com a miniatura 3D;
 - nada de diálogo no meio da tela: toda janela é um `ForjaSheet`, que sobe de baixo;
 - decimais com vírgula (`fmtKg`); só o CSV usa ponto (`fmtKgPonto`).

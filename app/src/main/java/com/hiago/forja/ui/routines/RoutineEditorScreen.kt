@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,7 +85,7 @@ import com.hiago.forja.ui.theme.Ouro
 import kotlinx.coroutines.delay
 
 @Composable
-fun RoutineEditorScreen(vm: MainViewModel, routineId: Long, onBack: () -> Unit) {
+fun RoutineEditorScreen(vm: MainViewModel, routineId: Long, onBack: () -> Unit, openExercise: (Long) -> Unit) {
     val routine by remember(routineId) { vm.dao.routine(routineId) }.collectAsStateWithLifecycle(null)
     val saved by remember(routineId) { vm.dao.routineItems(routineId) }.collectAsStateWithLifecycle(emptyList())
     val exercises by vm.exercises.collectAsStateWithLifecycle()
@@ -209,6 +210,8 @@ fun RoutineEditorScreen(vm: MainViewModel, routineId: Long, onBack: () -> Unit) 
     menuFor?.let { m ->
         val index = items.indexOfFirst { it.item.id == m.item.id }
         ForjaSheet(m.exerciseName, { menuFor = null }) {
+            OptionRow(Icons.Outlined.Insights, "Ver movimento e evolução", onClick = { menuFor = null; openExercise(m.item.exerciseId) })
+            RowDivider()
             OptionRow(Icons.Outlined.SwapHoriz, "Substituir exercício", onClick = { menuFor = null; replacing = m })
             RowDivider()
             if (index > 0) {

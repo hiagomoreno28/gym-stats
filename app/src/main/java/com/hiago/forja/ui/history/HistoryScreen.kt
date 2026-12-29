@@ -233,7 +233,7 @@ fun ImportExportScreen(vm: MainViewModel, onBack: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
         )
         Hint(
-            "Os exercícios entram com o nome em português. Depois você pode renomear ou juntar com os do app na aba Exercícios.",
+            "Os exercícios entram com o nome em português. Depois você pode renomear ou juntar com os do app: abra o exercício em Estatísticas, Recordes, e use o menu ⋮.",
             Modifier.padding(top = 10.dp, bottom = 16.dp),
         )
         GradientButton(
