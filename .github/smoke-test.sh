@@ -48,15 +48,20 @@ if [ $status -eq 0 ]; then
   adb shell input keyevent BACK; sleep 1
   adb shell am start -W -n $PKG/.MainActivity; sleep 2
   tap "Treino" && sleep 2
+  adb shell input swipe $((w / 2)) $((h * 75 / 100)) $((w / 2)) $((h * 20 / 100)) 400; sleep 2
   tap "Nova rotina" && sleep 2 && tap "Adicionar exercícios" && sleep 3 && tap "Abdominal" && tap "Adicionar (" && sleep 2
   adb exec-out screencap -p > telas/6-rotina.png
   tap "Substituir exercício" && sleep 3 && adb exec-out screencap -p > telas/7-trocar.png
   # a lista já abre filtrada em Abdômen, então a Prancha aparece sem buscar
   tap "Prancha" && sleep 2 && adb exec-out screencap -p > telas/8-rotina-trocada.png
   adb shell input keyevent BACK; sleep 2
-  tap "Começar treino vazio" && sleep 3 && tap "Adicionar exercício" && sleep 3 && tap "Abdominal" && tap "Adicionar (" && sleep 3
-  tap_desc "Opções" && sleep 1 && adb exec-out screencap -p > telas/9-treino-menu.png
-  tap "Substituir exercício" && sleep 3 && tap "Prancha" && sleep 2 && adb exec-out screencap -p > telas/10-treino-trocado.png
+  adb shell input swipe $((w / 2)) $((h * 30 / 100)) $((w / 2)) $((h * 85 / 100)) 300; sleep 2
+  # os botões em degradê mostram o texto em maiúsculas
+  tap "COMEÇAR TREINO VAZIO" && sleep 3 && tap "ADICIONAR EXERCÍCIO" && sleep 3 && tap "Abdominal" && tap "Adicionar (" && sleep 3
+  # com uma série já feita, o app pergunta o que fazer com ela
+  tap_desc "Feita" && sleep 1; tap_desc "Opções" && sleep 1 && adb exec-out screencap -p > telas/9-treino-menu.png
+  tap "Substituir exercício" && sleep 3 && tap "Prancha" && sleep 2 && adb exec-out screencap -p > telas/10-treino-pergunta.png
+  tap "Manter as feitas" && sleep 2 && adb exec-out screencap -p > telas/11-treino-trocado.png
 
   if adb logcat -d | grep "DemoEngine"; then
     echo "A demonstração 3D deu erro."
