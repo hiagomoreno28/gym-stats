@@ -177,9 +177,12 @@ fun ExercisePickerDialog(
     onDismiss: () -> Unit,
     onConfirm: (List<Long>) -> Unit,
     onCreate: (name: String, group: String, onCreated: (Long) -> Unit) -> Unit,
+    title: String = "Escolher exercício",
+    /** grupo muscular que já vem filtrado ao abrir */
+    initialGroup: String? = null,
 ) {
     var query by remember { mutableStateOf("") }
-    var group by remember { mutableStateOf<String?>(null) }
+    var group by remember { mutableStateOf(initialGroup?.takeIf { it in Seed.muscleGroups }) }
     val picked = remember { mutableStateListOf<Long>() }
     var creating by remember { mutableStateOf(false) }
     val filtered = exercises.filter {
@@ -192,7 +195,7 @@ fun ExercisePickerDialog(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         ) {
             Column(Modifier.padding(16.dp)) {
-                Text("Escolher exercício", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.size(8.dp))
                 OutlinedTextField(
                     value = query, onValueChange = { query = it },
@@ -258,6 +261,26 @@ fun ExercisePickerDialog(
             },
         )
     }
+}
+
+/** Escolher o exercício que entra no lugar de [currentId]. Abre já filtrado no mesmo grupo muscular. */
+@Composable
+fun ReplaceExerciseDialog(
+    exercises: List<Exercise>,
+    currentId: Long,
+    onDismiss: () -> Unit,
+    onPick: (Long) -> Unit,
+    onCreate: (name: String, group: String, onCreated: (Long) -> Unit) -> Unit,
+) {
+    val current = exercises.firstOrNull { it.id == currentId }
+    ExercisePickerDialog(
+        exercises = exercises.filter { it.id != currentId }, multiSelect = false,
+        onDismiss = onDismiss,
+        onConfirm = { ids -> onPick(ids.first()) },
+        onCreate = onCreate,
+        title = if (current == null) "Substituir exercício" else "Substituir ${current.name}",
+        initialGroup = current?.muscleGroup,
+    )
 }
 
 @Composable

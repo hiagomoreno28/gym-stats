@@ -199,6 +199,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val removed = workoutsRepo.removeExercise(workoutId, order)
         if (removed.isNotEmpty()) offerUndo("$name removido do treino") { workoutsRepo.restoreExercise(workoutId, removed) }
     }
+    /** Troca um exercício do treino por outro. [keepDone] deixa as séries já feitas no exercício antigo. */
+    fun replaceExercise(workoutId: Long, order: Int, newExerciseId: Long, oldName: String, keepDone: Boolean = false) = viewModelScope.launch {
+        val old = workoutsRepo.replaceExercise(workoutId, order, newExerciseId, keepDone) ?: return@launch
+        offerUndo("$oldName substituído") { workoutsRepo.undoReplace(old) }
+    }
     fun moveExercise(workoutId: Long, order: Int, delta: Int) = viewModelScope.launch { workoutsRepo.moveExercise(workoutId, order, delta) }
 
     @Suppress("DEPRECATION")
@@ -267,6 +272,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun addRoutineItems(routineId: Long, exerciseIds: List<Long>) = viewModelScope.launch { routinesRepo.addItems(routineId, exerciseIds) }
     fun removeRoutineItem(routineId: Long, itemId: Long) = viewModelScope.launch { routinesRepo.removeItem(routineId, itemId) }
+    fun replaceRoutineItem(routineId: Long, itemId: Long, newExerciseId: Long, oldName: String) = viewModelScope.launch {
+        val oldId = routinesRepo.replaceExercise(routineId, itemId, newExerciseId) ?: return@launch
+        offerUndo("$oldName substituído") { routinesRepo.replaceExercise(routineId, itemId, oldId) }
+    }
     fun moveRoutineItem(routineId: Long, index: Int, delta: Int) = viewModelScope.launch { routinesRepo.moveItem(routineId, index, delta) }
     fun updateRoutineItem(item: RoutineExercise) = viewModelScope.launch { routinesRepo.updateItem(item) }
 

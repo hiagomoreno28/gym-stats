@@ -34,6 +34,17 @@ class RoutineRepository(private val db: ForjaDatabase) {
         dao.updateRoutineItems(dao.routineItemsOnce(routineId).mapIndexed { i, it -> it.copy(position = i) })
     }
 
+    /**
+     * Troca o exercício do item, mantendo posição, séries e faixas de reps.
+     * Devolve o id do exercício que estava lá, para poder desfazer, ou null se nada mudou.
+     */
+    suspend fun replaceExercise(routineId: Long, itemId: Long, newExerciseId: Long): Long? = db.withTransaction {
+        val item = dao.routineItemsOnce(routineId).firstOrNull { it.id == itemId }
+        if (item == null || item.exerciseId == newExerciseId) return@withTransaction null
+        dao.updateRoutineItems(listOf(item.copy(exerciseId = newExerciseId)))
+        item.exerciseId
+    }
+
     suspend fun moveItem(routineId: Long, index: Int, delta: Int) = db.withTransaction {
         val items = dao.routineItemsOnce(routineId).toMutableList()
         val target = index + delta

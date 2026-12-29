@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,7 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiago.forja.MainViewModel
 import com.hiago.forja.ui.components.ConfirmDialog
+import com.hiago.forja.data.RoutineExerciseWithName
 import com.hiago.forja.ui.components.ExercisePickerDialog
+import com.hiago.forja.ui.components.ReplaceExerciseDialog
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,6 +64,7 @@ fun RoutineEditorScreen(vm: MainViewModel, routineId: Long, onBack: () -> Unit) 
     var name by remember(r.id) { mutableStateOf(r.name) }
     var notes by remember(r.id) { mutableStateOf(r.notes) }
     var picker by remember { mutableStateOf(false) }
+    var replacing by remember { mutableStateOf<RoutineExerciseWithName?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     // salva automaticamente meio segundo depois de parar de digitar
@@ -109,6 +114,11 @@ fun RoutineEditorScreen(vm: MainViewModel, routineId: Long, onBack: () -> Unit) 
                             onRange = { v -> vm.updateRoutineItem(item.copy(repRange = v)) },
                             min = 1, key = "s${item.id}",
                         )
+                        TextButton(onClick = { replacing = it }) {
+                            Icon(Icons.Default.SwapHoriz, null, Modifier.size(20.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text("Substituir exercício")
+                        }
                     }
                 }
             }
@@ -134,6 +144,14 @@ fun RoutineEditorScreen(vm: MainViewModel, routineId: Long, onBack: () -> Unit) 
         onConfirm = { ids -> picker = false; vm.addRoutineItems(r.id, ids) },
         onCreate = { n, g, cb -> vm.createExercise(n, g, cb) },
     )
+    replacing?.let { old ->
+        ReplaceExerciseDialog(
+            exercises = exercises, currentId = old.item.exerciseId,
+            onDismiss = { replacing = null },
+            onPick = { id -> replacing = null; vm.replaceRoutineItem(r.id, old.item.id, id, old.exerciseName) },
+            onCreate = { n, g, cb -> vm.createExercise(n, g, cb) },
+        )
+    }
     if (confirmDelete) ConfirmDialog(
         title = "Excluir rotina?",
         text = "Os treinos já feitos com ela continuam no histórico.",

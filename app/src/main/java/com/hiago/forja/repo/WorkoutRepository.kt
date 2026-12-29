@@ -164,6 +164,57 @@ class WorkoutRepository(private val db: ForjaDatabase, private val clock: () -> 
         }
     }
 
+    /** O que havia antes de [replaceExercise], para poder desfazer. */
+    data class ReplacedExercise(val workoutId: Long, val exerciseId: Long, val sets: List<WorkoutSet>)
+
+    /**
+     * Troca o exercício da posição [order] por [newExerciseId], com as mesmas séries, tipos e metas de reps.
+     * Séries feitas mantêm carga e reps. As que faltam vêm com o que foi feito da última vez no exercício novo
+     * (ou vazias, porque a carga do exercício antigo não serve para outro).
+     *
+     * Com [keepDone], as séries já feitas continuam no exercício antigo e só as que faltam vão para o novo,
+     * que entra logo abaixo.
+     */
+    suspend fun replaceExercise(workoutId: Long, order: Int, newExerciseId: Long, keepDone: Boolean = false): ReplacedExercise? = db.withTransaction {
+        val old = dao.setsForWorkoutOnce(workoutId).filter { it.exerciseOrder == order }
+        val oldId = old.firstOrNull()?.exerciseId
+        if (oldId == null || oldId == newExerciseId) return@withTransaction null
+        val last = dao.lastSetsFor(newExerciseId, workoutId)
+        val lastWarm = last.filter { it.isWarmup }
+        val lastWork = last.filter { !it.isWarmup }
+        var warm = 0
+        var work = 0
+        val split = keepDone && old.any { it.done } && old.any { !it.done }
+        val moving = if (split) old.filter { !it.done } else old
+        if (split) dao.shiftExerciseOrders(workoutId, order + 1)
+        dao.updateSets(moving.mapIndexed { i, s ->
+            val refs = if (s.isWarmup) lastWarm else lastWork
+            val ref = refs.getOrNull(if (s.isWarmup) warm++ else work++) ?: refs.lastOrNull()
+            val moved = s.copy(exerciseId = newExerciseId, exerciseOrder = if (split) order + 1 else order, setIndex = i)
+            if (s.done) moved
+            else moved.copy(weightKg = ref?.weightKg ?: 0.0, reps = if (s.targetReps.isBlank()) ref?.reps ?: 0 else 0)
+        })
+        ReplacedExercise(workoutId, oldId, old)
+    }
+
+    /** Desfaz [replaceExercise], mantendo as séries marcadas ou adicionadas depois da troca. */
+    suspend fun undoReplace(r: ReplacedExercise) = db.withTransaction {
+        val all = dao.setsForWorkoutOnce(r.workoutId)
+        val before = r.sets.associateBy { it.id }
+        val orders = all.filter { it.id in before }.map { it.exerciseOrder }.toSet()
+        if (orders.isEmpty()) return@withTransaction
+        val target = orders.min()
+        val (block, others) = all.partition { it.exerciseOrder in orders }
+        val restored = block.map { s ->
+            val old = before[s.id]
+            if (old == null || s.done != old.done) s.copy(exerciseId = r.exerciseId, setIndex = old?.setIndex ?: s.setIndex) else old
+        }.sortedWith(compareBy({ it.id !in before }, { it.setIndex }))
+            .mapIndexed { i, s -> s.copy(exerciseOrder = target, setIndex = i) }
+        // junta os dois blocos num só sem deixar buraco na ordem
+        val left = (others.map { it.exerciseOrder } + target).distinct().sorted()
+        dao.updateSets((restored + others).map { it.copy(exerciseOrder = left.indexOf(it.exerciseOrder)) })
+    }
+
     suspend fun moveExercise(workoutId: Long, order: Int, delta: Int) = db.withTransaction {
         val sets = dao.setsForWorkoutOnce(workoutId)
         val target = order + delta

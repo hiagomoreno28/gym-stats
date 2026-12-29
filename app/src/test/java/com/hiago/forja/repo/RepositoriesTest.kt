@@ -218,6 +218,76 @@ class RepositoriesTest {
         assertEquals(listOf(0, 1), dao.setsForWorkoutOnce(wid).map { it.exerciseOrder }.distinct())
     }
 
+    /** Treino da rotina de supino (1 aquecimento + 2 séries) com o crucifixo, já feito antes, disponível para a troca. */
+    private suspend fun treinoParaTrocar(repo: WorkoutRepository): Triple<Long, Long, Long> {
+        val (routine, supino) = rotinaComHistorico()
+        val outro = dao.insertExercise(Exercise(name = "Crucifixo", muscleGroup = "Peito"))
+        val old = dao.insertWorkout(Workout(title = "Antigo", startTime = ms(2026, 12, 11, 18, 0), endTime = ms(2026, 12, 11, 19, 0)))
+        dao.insertSets(listOf(WorkoutSet(workoutId = old, exerciseId = outro, exerciseOrder = 0, setIndex = 0, weightKg = 14.0, reps = 12, done = true)))
+        val wid = repo.startFromRoutine(routine)
+        val fim = dao.insertExercise(Exercise(name = "Prancha", muscleGroup = "Abdômen"))
+        repo.addExercises(dao.workoutOnce(wid)!!, listOf(fim))
+        return Triple(wid, supino, outro)
+    }
+
+    @Test fun substituirExercicioMantemSeriesEMetas() = runBlocking {
+        val repo = WorkoutRepository(db) { now }
+        val (wid, supino, outro) = treinoParaTrocar(repo)
+        val before = dao.setsForWorkoutOnce(wid)
+
+        assertNull(repo.replaceExercise(wid, 0, supino)) // o mesmo: não muda nada
+        val undo = repo.replaceExercise(wid, 0, outro)!!
+        val sets = dao.setsForWorkoutOnce(wid).filter { it.exerciseOrder == 0 }
+        assertEquals(listOf(outro), sets.map { it.exerciseId }.distinct())
+        assertEquals(listOf(SetType.WARMUP, SetType.NORMAL, SetType.NORMAL), sets.map { it.setType })
+        // sem aquecimento no histórico do novo, a carga fica vazia; as normais vêm da última vez dele
+        assertEquals(listOf(0.0, 14.0, 14.0), sets.map { it.weightKg })
+        assertEquals(listOf(0, 0), sets.drop(1).map { it.reps })
+        assertEquals("8-12", sets[1].targetReps)
+
+        repo.undoReplace(undo)
+        assertEquals(before, dao.setsForWorkoutOnce(wid))
+    }
+
+    @Test fun substituirMantendoAsSeriesFeitas() = runBlocking {
+        val repo = WorkoutRepository(db) { now }
+        val (wid, supino, outro) = treinoParaTrocar(repo)
+        dao.setsForWorkoutOnce(wid).filter { it.exerciseId == supino }.take(2).forEach { repo.toggleDone(it, true, now) }
+        val before = dao.setsForWorkoutOnce(wid)
+
+        val undo = repo.replaceExercise(wid, 0, outro, keepDone = true)!!
+        val blocks = dao.setsForWorkoutOnce(wid).groupBy { it.exerciseOrder }
+        assertEquals(listOf(0, 1, 2), blocks.keys.sorted())
+        assertEquals(before.take(2), blocks.getValue(0))
+        assertEquals(listOf(outro), blocks.getValue(1).map { it.exerciseId })
+        assertEquals(14.0, blocks.getValue(1).single().weightKg, 0.0)
+
+        repo.undoReplace(undo)
+        assertEquals(before, dao.setsForWorkoutOnce(wid))
+    }
+
+    @Test fun substituirPassandoAsFeitasGuardaCargaEReps() = runBlocking {
+        val repo = WorkoutRepository(db) { now }
+        val (wid, supino, outro) = treinoParaTrocar(repo)
+        repo.toggleDone(dao.setsForWorkoutOnce(wid)[1], true, now)
+
+        val undo = repo.replaceExercise(wid, 0, outro)!!
+        val done = dao.setsForWorkoutOnce(wid)[1]
+        assertEquals(outro, done.exerciseId)
+        assertEquals(80.0, done.weightKg, 0.0)
+        assertEquals(8, done.reps)
+
+        // marca outra e adiciona uma série antes de desfazer: nada disso se perde
+        repo.toggleDone(dao.setsForWorkoutOnce(wid)[2], true, now)
+        repo.addSet(dao.workoutOnce(wid)!!, outro, 0)
+        repo.undoReplace(undo)
+        val sets = dao.setsForWorkoutOnce(wid).filter { it.exerciseOrder == 0 }
+        assertEquals(4, sets.size)
+        assertEquals(listOf(supino), sets.map { it.exerciseId }.distinct())
+        assertEquals(listOf(false, true, true, false), sets.map { it.done })
+        assertEquals(listOf(0, 1, 2, 3), sets.map { it.setIndex })
+    }
+
     @Test fun salvarTreinoComoRotina() = runBlocking {
         val (routine, exId) = rotinaComHistorico()
         val repo = WorkoutRepository(db) { now }
@@ -272,6 +342,20 @@ class RepositoriesTest {
         val item = dao.routineItemsOnce(rid)[0]
         assertEquals(20, item.targetSets)
         assertEquals(0, item.warmupSets)
+    }
+
+    @Test fun substituirExercicioNaRotina() = runBlocking {
+        val (routine, supino) = rotinaComHistorico()
+        val routines = RoutineRepository(db)
+        val outro = dao.insertExercise(Exercise(name = "Crucifixo", muscleGroup = "Peito"))
+        val item = dao.routineItemsOnce(routine.id).single()
+
+        assertNull(routines.replaceExercise(routine.id, item.id, supino))
+        assertEquals(supino, routines.replaceExercise(routine.id, item.id, outro))
+        // posição, séries e faixas continuam
+        assertEquals(item.copy(exerciseId = outro), dao.routineItemsOnce(routine.id).single())
+        routines.replaceExercise(routine.id, item.id, supino)
+        assertEquals(item, dao.routineItemsOnce(routine.id).single())
     }
 
     // ---------- Desfazer ----------

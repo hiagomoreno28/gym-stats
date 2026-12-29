@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiago.forja.MainViewModel
+import com.hiago.forja.data.Exercise
 import com.hiago.forja.data.SetWithExercise
 import com.hiago.forja.data.Workout
 import com.hiago.forja.fmtClock
@@ -94,6 +95,7 @@ import com.hiago.forja.fmtVolume
 import com.hiago.forja.ui.components.ConfirmDialog
 import com.hiago.forja.ui.components.ExercisePickerDialog
 import com.hiago.forja.ui.components.NumberField
+import com.hiago.forja.ui.components.ReplaceExerciseDialog
 import com.hiago.forja.ui.components.TextInputDialog
 import com.hiago.forja.ui.theme.Verde
 import kotlinx.coroutines.delay
@@ -227,7 +229,7 @@ fun WorkoutEditorScreen(
                 )
             }
             items(groups, key = { it.first().set.exerciseOrder.toString() + "-" + it.first().set.exerciseId }) { group ->
-                ExerciseBlock(vm, w, group, active, isFirst = group === groups.first(), isLast = group === groups.last())
+                ExerciseBlock(vm, w, group, exercises, active, isFirst = group === groups.first(), isLast = group === groups.last())
             }
             item {
                 com.hiago.forja.ui.components.GradientButton("Adicionar exercício", { picker = true }, Modifier.fillMaxWidth(), Icons.Default.Add)
@@ -292,6 +294,7 @@ private fun ExerciseBlock(
     vm: MainViewModel,
     w: Workout,
     group: List<SetWithExercise>,
+    exercises: List<Exercise>,
     active: Boolean,
     isFirst: Boolean,
     isLast: Boolean,
@@ -301,6 +304,9 @@ private fun ExerciseBlock(
     val order = first.set.exerciseOrder
     var menu by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
+    var replacing by remember { mutableStateOf(false) }
+    // exercício novo escolhido, esperando decidir o que fazer com as séries já feitas
+    var replaceWith by remember { mutableStateOf<Long?>(null) }
     var restDialog by remember { mutableStateOf(false) }
     var noteDialog by remember { mutableStateOf(false) }
     var typeSheetFor by remember { mutableStateOf<WorkoutSet?>(null) }
@@ -332,6 +338,7 @@ private fun ExerciseBlock(
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Opções") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Substituir exercício") }, onClick = { menu = false; replacing = true })
                         if (!isFirst) DropdownMenuItem(text = { Text("Mover para cima") }, onClick = { menu = false; vm.moveExercise(w.id, order, -1) })
                         if (!isLast) DropdownMenuItem(text = { Text("Mover para baixo") }, onClick = { menu = false; vm.moveExercise(w.id, order, 1) })
                         DropdownMenuItem(
@@ -438,6 +445,34 @@ private fun ExerciseBlock(
         "Nota de ${first.exerciseName}", first.exerciseNote, "Ex.: banco na posição 4",
         singleLine = false, onDismiss = { noteDialog = false },
     ) { noteDialog = false; vm.setExerciseNote(exerciseId, it) }
+    val doneCount = group.count { it.set.done }
+    if (replacing) ReplaceExerciseDialog(
+        exercises = exercises, currentId = exerciseId,
+        onDismiss = { replacing = false },
+        onPick = { id ->
+            replacing = false
+            // só pergunta se parte das séries já foi feita; treino do histórico é correção, troca tudo
+            if (active && doneCount in 1 until group.size) replaceWith = id
+            else vm.replaceExercise(w.id, order, id, first.exerciseName)
+        },
+        onCreate = { name, g, cb -> vm.createExercise(name, g, cb) },
+    )
+    replaceWith?.let { id ->
+        val newName = exercises.firstOrNull { it.id == id }?.name ?: "o novo exercício"
+        fun replace(keepDone: Boolean) { replaceWith = null; vm.replaceExercise(w.id, order, id, first.exerciseName, keepDone) }
+        AlertDialog(
+            onDismissRequest = { replaceWith = null },
+            title = { Text("E as séries já feitas?") },
+            text = {
+                Text(
+                    "Você já marcou $doneCount de ${group.size} séries em ${first.exerciseName}. " +
+                        "Dá para manter essas e fazer só as que faltam em $newName, ou passar todas para $newName.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { replace(keepDone = true) }) { Text("Manter as feitas") } },
+            dismissButton = { TextButton(onClick = { replace(keepDone = false) }) { Text("Passar todas") } },
+        )
+    }
     if (confirmRemove) ConfirmDialog(
         title = "Remover ${first.exerciseName}?",
         text = "Todas as séries deste exercício neste treino serão apagadas.",
