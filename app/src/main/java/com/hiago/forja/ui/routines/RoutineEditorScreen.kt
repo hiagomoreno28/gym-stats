@@ -73,6 +73,7 @@ import com.hiago.forja.ui.components.RowDivider
 import com.hiago.forja.ui.components.SecondaryButton
 import com.hiago.forja.ui.components.SectionTitle
 import com.hiago.forja.ui.components.Stepper
+import com.hiago.forja.ui.components.telaEstreita
 import com.hiago.forja.ui.demo.ExerciseThumb
 import com.hiago.forja.ui.theme.BordaCard
 import com.hiago.forja.ui.theme.BordaDestaque
@@ -185,7 +186,7 @@ fun RoutineEditorScreen(vm: MainViewModel, routineId: Long, onBack: () -> Unit) 
                         IconButton(onClick = { menuFor = it }) { Icon(Icons.Default.MoreVert, "Opções de ${it.exerciseName}", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     SetsLine(
-                        label = "Aquecimento", color = Ouro, count = item.warmupSets, range = item.warmupRange,
+                        label = if (telaEstreita) "Aquec." else "Aquecimento", color = Ouro, count = item.warmupSets, range = item.warmupRange,
                         onCount = { c -> vm.updateRoutineItem(item.copy(warmupSets = c)) },
                         onRange = { v -> vm.updateRoutineItem(item.copy(warmupRange = v)) },
                         limits = 0..10, key = "w${item.id}",
@@ -260,13 +261,13 @@ private fun SetsLine(
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium), color = color, maxLines = 1)
         Stepper(count, onCount, limits, label.lowercase())
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(6.dp))
         BasicTextField(
             value = text,
             onValueChange = { v -> if (v.matches(Regex("[0-9\\- ]{0,7}"))) { text = v; onRange(v.trim()) } },
             singleLine = true, textStyle = style, cursorBrush = SolidColor(Laranja),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            modifier = Modifier.width(74.dp).semantics { contentDescription = "Repetições, $label" },
+            modifier = Modifier.width(66.dp).semantics { contentDescription = "Repetições, $label" },
             decorationBox = { inner ->
                 Box(Modifier.fillMaxWidth().height(44.dp).background(Campo, CantoCampo).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
                     if (text.isEmpty()) Text("reps", style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)

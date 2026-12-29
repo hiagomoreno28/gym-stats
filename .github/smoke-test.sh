@@ -82,8 +82,9 @@ if [ $status -eq 0 ]; then
   # com uma série já feita, o app pergunta o que fazer com ela
   tap_desc "Marcar série" && sleep 1; tap_desc "Opções de" && sleep 2 && adb exec-out screencap -p > telas/9-treino-menu.png
   tap "Substituir exercício" && sleep 3 && tap "Prancha" && sleep 2 && adb exec-out screencap -p > telas/10-treino-pergunta.png
-  tap "Manter as feitas" && sleep 2 && adb exec-out screencap -p > telas/11-treino-trocado.png
+  tap "MANTER AS FEITAS" && sleep 2 && adb exec-out screencap -p > telas/11-treino-trocado.png
 
+  # As abas são o último texto da tela com aquele nome (o Histórico também mostra "Exercícios" nos cards)
   # Agora com o app cheio de dados: uma foto de cada tela
   foto() { sleep "${2:-2}"; adb exec-out screencap -p > "telas/$1.png"; }
   desce() { adb shell input swipe $((w / 2)) $((h * 78 / 100)) $((w / 2)) $((h * 22 / 100)) 500; }
@@ -102,21 +103,21 @@ if [ $status -eq 0 ]; then
       adb shell input draganddrop $cx $cy $cx $((cy + h * 24 / 100)) 1500; foto 28-rotina-arrastada
     fi
     volta
-    tap "Histórico" && foto 30-historico
+    tap_ultimo "Histórico" && foto 30-historico
     tap_desc "Calendário" && foto 31-calendario && desce && foto 32-calendario-fim && volta
     tap_desc "Backup" && foto 33-backup && volta
-    tap "Exercícios" && foto 34-exercicios 6
+    tap_ultimo "Exercícios" && foto 34-exercicios 6
     tap "Buscar" && sleep 1 && adb shell input text "supino%sreto" && sleep 1 && adb shell input keyevent BACK
     sleep 1; tap "Supino reto (barra)" && foto 35-exercicio 5 && desce && foto 36-exercicio-evolucao
     volta
-    tap "Trainer" && foto 40-trainer-vazio
+    tap_ultimo "Trainer" && foto 40-trainer-vazio
     tap "MONTAR MEU PLANO" && foto 41-montar-plano 4 && desce && foto 42-montar-plano-fim 4
     tap "SALVAR" && sleep 4
-    tap "Trainer" && foto 43-trainer 5 && desce && foto 44-trainer-meio 3 && desce && foto 45-trainer-fim 3
+    tap_ultimo "Trainer" && foto 43-trainer 5 && desce && foto 44-trainer-meio 3 && desce && foto 45-trainer-fim 3
     adb shell input swipe $((w / 2)) $((h * 20 / 100)) $((w / 2)) $((h * 85 / 100)) 100; sleep 2
     adb shell input swipe $((w / 2)) $((h * 20 / 100)) $((w / 2)) $((h * 85 / 100)) 100; sleep 2
     tap_desc "Configurações" && foto 46-programa && tap "Nível" && foto 47-nivel && volta && volta
-    tap "Estatísticas" && foto 50-estatisticas 3 && desce && foto 51-estatisticas-meio && desce && foto 52-estatisticas-fim 4
+    tap_ultimo "Estatísticas" && foto 50-estatisticas 3 && desce && foto 51-estatisticas-meio && desce && foto 52-estatisticas-fim 4
     adb shell input swipe $((w / 2)) $((h * 20 / 100)) $((w / 2)) $((h * 85 / 100)) 100; sleep 2
     adb shell input swipe $((w / 2)) $((h * 20 / 100)) $((w / 2)) $((h * 85 / 100)) 100; sleep 2
     tap "Recordes" && foto 53-recordes 4 && tap "Por exercício" && foto 54-recordes-por-exercicio && volta

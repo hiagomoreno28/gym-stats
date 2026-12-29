@@ -87,7 +87,7 @@ fun CalendarScreen(vm: MainViewModel, onBack: () -> Unit, openWorkout: (Long) ->
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(monthFmt.format(month.atDay(1)).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)
                         val count = inMonth.values.sumOf { it.size }
-                        Hint("$count ${if (count == 1) "treino" else "treinos"} · meta batida em $metWeeks ${if (metWeeks == 1) "semana" else "semanas"}")
+                        Hint("$count ${if (count == 1) "treino" else "treinos"} · meta batida em $metWeeks ${if (metWeeks == 1) "semana" else "semanas"}", align = TextAlign.Center)
                     }
                     IconButton(onClick = { monthOffset++ }, enabled = monthOffset < 0) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Próximo mês") }
                 }

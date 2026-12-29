@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -76,14 +77,14 @@ fun GoalCard(vm: MainViewModel, openCalendar: () -> Unit) {
                     Text("${st.done}", Modifier.alignByBaseline(), style = NumeroGrande.copy(fontSize = 34.sp, lineHeight = 36.sp))
                     Text(
                         " de ${st.target} ${if (st.target == 1) "treino" else "treinos"}", Modifier.alignByBaseline(),
-                        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     )
                 }
             }
             if (st.streak > 0) {
                 Icon(Icons.Outlined.LocalFireDepartment, null, Modifier.size(18.dp), tint = Laranja)
                 Text(
-                    if (st.streak == 1) "1 semana" else "${st.streak} semanas seguidas",
+                    if (st.streak == 1) "1 semana" else "${st.streak} semanas" + if (LocalConfiguration.current.screenWidthDp >= 400) " seguidas" else "",
                     Modifier.padding(start = 4.dp, end = 4.dp), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                 )
             }

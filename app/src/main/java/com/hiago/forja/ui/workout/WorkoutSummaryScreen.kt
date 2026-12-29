@@ -88,7 +88,7 @@ fun WorkoutSummaryScreen(vm: MainViewModel, workoutId: Long, onClose: () -> Unit
         },
         bottomBar = {
             if (report != null) BottomActions {
-                SecondaryButton("Compartilhar", { sharing = true }, Modifier.weight(1f), Icons.Outlined.Share, minHeight = 54.dp)
+                SecondaryButton("Compartilhar", { sharing = true }, Modifier.weight(1.15f), Icons.Outlined.Share, minHeight = 54.dp)
                 GradientButton("Concluir", onClose, Modifier.weight(1f))
             }
         },
@@ -198,7 +198,7 @@ private fun ShareDialog(r: com.hiago.forja.repo.WorkoutReport, onDismiss: () -> 
                         }
                     }
                 },
-                Modifier.weight(1.4f), Icons.Outlined.Share, enabled = bmp != null,
+                Modifier.weight(1.5f), enabled = bmp != null,
             )
         }
     }

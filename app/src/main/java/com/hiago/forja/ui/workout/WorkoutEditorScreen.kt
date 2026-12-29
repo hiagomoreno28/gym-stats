@@ -104,6 +104,7 @@ import com.hiago.forja.ui.components.ReplaceExerciseDialog
 import com.hiago.forja.ui.components.RowDivider
 import com.hiago.forja.ui.components.SecondaryButton
 import com.hiago.forja.ui.components.TextInputDialog
+import com.hiago.forja.ui.components.telaEstreita
 import com.hiago.forja.ui.demo.ExerciseDemoDialog
 import com.hiago.forja.ui.demo.ExerciseThumb
 import com.hiago.forja.ui.theme.Azul
@@ -182,6 +183,7 @@ fun WorkoutEditorScreen(
         }
     }
 
+    val narrow = telaEstreita
     // a próxima série a fazer ganha o contorno laranja
     val nextSetId = if (active) groups.flatten().firstOrNull { !it.set.done }?.set?.id else null
     val elapsed = if (active) fmtClock((now - w.startTime) / 1000) else fmtDuration((w.endTime ?: w.startTime) - w.startTime)
@@ -196,11 +198,12 @@ fun WorkoutEditorScreen(
                 ) { IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Mais opções do treino") } }
                 Row(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (narrow) 10.dp else 16.dp),
                 ) {
-                    Metric("Duração", elapsed, size = 24, color = if (active) Laranja else MaterialTheme.colorScheme.onSurface)
-                    Metric("Volume", fmtVolume(volume), size = 24)
-                    Metric("Séries", "${doneSets.count { !it.set.isWarmup }}", size = 24)
+                    val number = if (narrow || elapsed.length > 5) 20 else 24
+                    Metric("Duração", elapsed, size = number, color = if (active) Laranja else MaterialTheme.colorScheme.onSurface)
+                    Metric("Volume", fmtVolume(volume), size = number)
+                    Metric("Séries", "${doneSets.count { !it.set.isWarmup }}", size = number)
                     Spacer(Modifier.weight(1f))
                     if (active) GradientButton("Finalizar", { confirmFinish = true }, compact = true)
                 }
@@ -276,7 +279,7 @@ fun WorkoutEditorScreen(
         ConfirmDialog(
             title = "Finalizar treino?",
             text = if (doneSets.isEmpty()) "Nenhuma série foi marcada como feita. O treino vai ficar vazio."
-            else if (pending > 0) "$pending série(s) não marcadas serão descartadas." else "Todas as séries estão marcadas. Bom treino!",
+            else if (pending > 0) (if (pending == 1) "1 série não marcada será descartada." else "$pending séries não marcadas serão descartadas.") else "Todas as séries estão marcadas. Bom treino!",
             confirm = "Finalizar",
             danger = false,
             onDismiss = { confirmFinish = false },
@@ -339,7 +342,7 @@ private fun ExerciseBlock(
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    SmallAction(Icons.Outlined.Timer, restLabel(first.exerciseRest, restDefault)) { restDialog = true }
+                    SmallAction(Icons.Outlined.Timer, restLabel(first.exerciseRest, restDefault).removeSuffix(" (padrão)")) { restDialog = true }
                     SmallAction(Icons.Outlined.EditNote, first.exerciseNote.ifBlank { "Nota" }, Modifier.weight(1f, fill = false)) { noteDialog = true }
                 }
             }

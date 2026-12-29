@@ -56,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -230,7 +232,7 @@ fun SecondaryButton(
             Icon(icon, null, Modifier.size(20.dp), tint = color)
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.titleSmall, color = color, textAlign = TextAlign.Center)
+        Text(text, style = MaterialTheme.typography.titleSmall, color = color, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -276,7 +278,7 @@ fun SquareIconButton(icon: ImageVector, description: String, onClick: () -> Unit
 fun Stepper(value: Int, onChange: (Int) -> Unit, range: IntRange, label: String, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         SquareIconButton(Icons.Default.Remove, "Diminuir $label", { onChange(value - 1) }, enabled = value > range.first)
-        Text("$value", Modifier.widthIn(min = 36.dp), textAlign = TextAlign.Center, style = NumeroGrande.copy(fontSize = 22.sp, lineHeight = 24.sp))
+        Text("$value", Modifier.widthIn(min = 32.dp), textAlign = TextAlign.Center, style = NumeroGrande.copy(fontSize = 22.sp, lineHeight = 24.sp))
         SquareIconButton(Icons.Default.Add, "Aumentar $label", { onChange(value + 1) }, enabled = value < range.last)
     }
 }
@@ -488,12 +490,19 @@ fun CheckMark(checked: Boolean) {
 
 // ---------- números ----------
 
-/** Rótulo pequeno com o número embaixo. */
+/** Celular estreito (menos de 360 dp de largura): textos de apoio são encurtados. */
+val telaEstreita @Composable get() = LocalConfiguration.current.screenWidthDp < 360
+
+/** Rótulo pequeno com o número embaixo. Se o número não couber, a letra diminui. */
 @Composable
 fun Metric(label: String, value: String, modifier: Modifier = Modifier, size: Int = 20, color: Color = MaterialTheme.colorScheme.onSurface) {
+    var scale by remember(value.length, size) { mutableFloatStateOf(1f) }
     Column(modifier) {
         Text(label, style = Rotulo, color = muted, maxLines = 1)
-        Text(value, style = NumeroGrande.copy(fontSize = size.sp, lineHeight = (size + 3).sp), color = color, maxLines = 1)
+        Text(
+            value, style = NumeroGrande.copy(fontSize = (size * scale).sp, lineHeight = (size + 3).sp), color = color, maxLines = 1, softWrap = false,
+            onTextLayout = { if (it.didOverflowWidth && scale > 0.6f) scale *= 0.92f },
+        )
     }
 }
 
